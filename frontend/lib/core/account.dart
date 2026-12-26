@@ -338,6 +338,12 @@ const nowPlayingNone = (
   trouble: '',
 );
 
+/// Where a profile's connection to Munkki stands. [trouble] is "gone" once
+/// Munkki no longer knows it, [waiting] counts the wins not delivered yet.
+typedef MunkkiLink = ({bool connected, String trouble, int waiting});
+
+const munkkiNone = (connected: false, trouble: '', waiting: 0);
+
 /// The REST calls of the profile API.
 class AccountApi {
   AccountApi(this._rest);
@@ -478,6 +484,45 @@ class AccountApi {
   /// the player's vault, because it is theirs.
   Future<void> nowPlayingOff(String token) =>
       _rest.delete('/api/accounts/me/now-playing', token: token);
+
+  /// Where this profile's connection to Munkki stands.
+  Future<MunkkiLink> munkki(String token) async {
+    final json = await _rest.getJson('/api/accounts/me/munkki', token: token);
+    return (
+      connected: json['connected'] as bool? ?? false,
+      trouble: json['trouble'] as String? ?? '',
+      waiting: json['waiting'] as int? ?? 0,
+    );
+  }
+
+  /// Prepares a connection: the `munkki://showdown` link the player approves
+  /// in the Munkki app.
+  Future<String> munkkiConnect(String token) async {
+    final json = await _rest.postJson(
+      '/api/accounts/me/munkki/connect',
+      const {},
+      token: token,
+    );
+    return json['app_link'] as String;
+  }
+
+  /// Whether the player has approved it. Not `reachable` means that Munkki
+  /// did not answer this server just now.
+  Future<({bool done, bool reachable})> munkkiWait(String token) async {
+    final json = await _rest.postJson(
+      '/api/accounts/me/munkki/wait',
+      const {},
+      token: token,
+    );
+    return (
+      done: json['done'] as bool? ?? false,
+      reachable: json['reachable'] as bool? ?? true,
+    );
+  }
+
+  /// Ends the connection; wins still waiting are dropped.
+  Future<void> munkkiOff(String token) =>
+      _rest.delete('/api/accounts/me/munkki', token: token);
 
   /// Sets a new password. Every other device is signed out and a fresh
   /// recovery code comes back — the old one is spent.
@@ -694,6 +739,16 @@ final nowPlayingProvider = FutureProvider<NowPlaying?>((ref) async {
   if (account == null || token == null) return null;
   if (await ref.watch(revokedNowPlayingProvider.future) != true) return null;
   return ref.read(accountApiProvider).nowPlaying(token);
+});
+
+/// Where the signed-in profile's connection to Munkki stands; null while
+/// signed out, and on an instance that does not offer it.
+final munkkiProvider = FutureProvider<MunkkiLink?>((ref) async {
+  final account = await ref.watch(accountProvider.future);
+  final token = ref.read(accountProvider.notifier).token;
+  if (account == null || token == null) return null;
+  if (await ref.watch(munkkiEnabledProvider.future) != true) return null;
+  return ref.read(accountApiProvider).munkki(token);
 });
 
 /// The hands and milestones behind the record; null while signed out.

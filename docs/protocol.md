@@ -287,6 +287,20 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   empty hash is refused. Because the player chooses the address, an issuer
 >   must be `https`, must not resolve into a private network, must name itself
 >   in its own discovery document, and has every endpoint pinned to its origin.
+> - **Wins in Munkki (2026-12-26).** `MUNKKI_URL` (with `ACCOUNTS`) offers a
+>   signed-in player to have their won rounds and royal flushes told to their
+>   Munkki account. `/api/config` gains `munkki`. All routes take the profile
+>   token and answer 404 `munkki_disabled` where the feature is off.
+>   `POST /api/accounts/me/munkki/connect` → `{app_link, expires_at}`, where
+>   `app_link` is the `munkki://showdown` link shown as a QR code; it lives ten
+>   minutes. `POST /api/accounts/me/munkki/wait` → `{done, reachable}`, asked
+>   every two seconds until the player approved on their phone; `reachable:
+>   false` means Munkki did not answer, 410 `munkki_connect_expired` that the
+>   code is too old. `GET /api/accounts/me/munkki` → `{connected, trouble,
+>   waiting}`: `trouble` is `gone` once Munkki no longer knows the connection,
+>   `waiting` counts wins not delivered yet. `DELETE /api/accounts/me/munkki` →
+>   204. The game protocol is unchanged. What this server and Munkki say to
+>   each other is in `docs/munkki.md`.
 > - **Your table in your own vault (2026-11-12).** `REVOKED_NOW_PLAYING=true`
 >   (with `REVOKED_SIGN_IN`) offers a signed-in player to have this instance
 >   keep the table they are at in their own revoked vault. It is the other

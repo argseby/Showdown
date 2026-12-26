@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"slices"
 	"strconv"
@@ -68,6 +69,11 @@ type Config struct {
 	// player back to sits on it, so it cannot be guessed from a request.
 	PublicOrigin string
 
+	// MunkkiURL is where the wins of players who connected their Munkki
+	// account are sent (docs/munkki.md). Empty, the default, switches the
+	// feature off. Needs Accounts: a win belongs to a profile.
+	MunkkiURL string
+
 	LogLevel  string
 	LogFormat string
 	// StunURLs are handed to browsers for the voice and video connections
@@ -102,6 +108,7 @@ func Load(getenv func(string) string) (Config, error) {
 		RevokedNowPlaying:          l.boolean("REVOKED_NOW_PLAYING", false),
 		RevokedAllowPrivateNetwork: l.boolean("REVOKED_ALLOW_PRIVATE_NETWORK", false),
 		PublicOrigin:               strings.TrimRight(l.str("PUBLIC_ORIGIN", ""), "/"),
+		MunkkiURL:                  l.str("MUNKKI_URL", ""),
 		DevCORSOrigin:              l.str("DEV_CORS_ORIGIN", ""),
 		LogLevel:                   strings.ToLower(l.str("LOG_LEVEL", "info")),
 		LogFormat:                  strings.ToLower(l.str("LOG_FORMAT", "json")),
@@ -182,6 +189,15 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		if cfg.PublicOrigin == "" {
 			l.errorf("REVOKED_SIGN_IN needs PUBLIC_ORIGIN: a revoked server is told this instance's address and checks it")
+		}
+	}
+
+	if cfg.MunkkiURL != "" {
+		if err := validateReceiver(cfg.MunkkiURL); err != nil {
+			l.errorf("MUNKKI_URL: %v", err)
+		}
+		if !cfg.Accounts {
+			l.errorf("MUNKKI_URL needs ACCOUNTS=true: a win belongs to a profile")
 		}
 	}
 
@@ -270,6 +286,27 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// validateReceiver accepts an https address. Players' secrets travel to it, so
+// plain http is only good for a receiver on this very machine.
+func validateReceiver(s string) error {
+	u, err := url.Parse(s)
+	if err != nil {
+		return err
+	}
+	if u.Host == "" {
+		return errors.New("must be a full address, like https://example.com/functions/v1/showdown")
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return errors.New("must not contain a user, a query or a fragment")
+	}
+	ip := net.ParseIP(u.Hostname())
+	local := u.Hostname() == "localhost" || (ip != nil && ip.IsLoopback())
+	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
+		return errors.New("scheme must be https (http only for localhost)")
+	}
+	return nil
 }
 
 func validateOrigin(s string) error {

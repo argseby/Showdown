@@ -449,6 +449,71 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das ist nicht fertig geworden. Bitte versuche es noch einmal.';
 
   @override
+  String get munkkiOpen => 'Siege in Munkki';
+
+  @override
+  String get munkkiTitle => 'Siege in Munkki';
+
+  @override
+  String get munkkiBody =>
+      'Showdown sagt Munkki Bescheid, wenn du eine Runde gewinnst oder einen Royal Flush triffst. Ob dein Huddle davon erfährt, entscheidest du auf deinem Handy.';
+
+  @override
+  String get munkkiPrivacy =>
+      'Munkki erfährt, was du gewonnen hast, wann und wie viele Spieler und Hände es waren. Nie den Tisch, die anderen Spieler oder deine Chips.';
+
+  @override
+  String get munkkiConnect => 'Munkki verbinden';
+
+  @override
+  String get munkkiScan =>
+      'Scanne diesen Code mit deinem Handy und bestätige in Munkki.';
+
+  @override
+  String get munkkiScanElsewhere =>
+      'Ist Munkki auf einem anderen Gerät? Scanne den Code dort.';
+
+  @override
+  String get munkkiOpenHere => 'Munkki hier öffnen';
+
+  @override
+  String get munkkiUnreachable =>
+      'Munkki antwortet gerade nicht. Showdown versucht es weiter.';
+
+  @override
+  String get munkkiConnected => 'Verbunden. Deine Siege gehen an Munkki.';
+
+  @override
+  String munkkiWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Siege sind noch unterwegs.',
+      one: '1 Sieg ist noch unterwegs.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get munkkiGone =>
+      'Munkki kennt diese Verbindung nicht mehr. Verbinde erneut, um weiterzumachen.';
+
+  @override
+  String get munkkiExpired =>
+      'Dieser Code ist abgelaufen. Bitte verbinde erneut.';
+
+  @override
+  String get munkkiFailed =>
+      'Das hat nicht geklappt. Bitte versuche es noch einmal.';
+
+  @override
+  String get munkkiOff => 'Trennen';
+
+  @override
+  String get munkkiOffBody =>
+      'Wirklich trennen? Showdown sagt Munkki dann nichts mehr über deine Siege. Was du schon geteilt hast, bleibt in Munkki.';
+
+  @override
   String get accountRecoveryTitle => 'Schreib das auf';
 
   @override

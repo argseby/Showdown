@@ -10,6 +10,7 @@ import '../../core/formatting.dart';
 import '../../core/friends.dart';
 import '../../core/rest_client.dart';
 import '../friends/friends_dialog.dart';
+import 'munkki_dialog.dart';
 import 'now_playing_dialog.dart';
 import 'stats_dialog.dart';
 import 'visibility_dialog.dart';
@@ -247,6 +248,32 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                         ? const Icon(LucideIcons.check, size: 14)
                         : null,
                     child: Text(l10n.nowPlayingOpen),
+                  ),
+                  const Gap(6),
+                ],
+              );
+            },
+          ),
+          // Only where the instance offers it.
+          Consumer(
+            builder: (context, ref, _) {
+              final state = ref.watch(munkkiProvider).value;
+              if (state == null) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlineButton(
+                    key: const Key('account-munkki'),
+                    onPressed: () {
+                      // It may have ended on the phone since.
+                      ref.invalidate(munkkiProvider);
+                      unawaited(showMunkkiDialog(context));
+                    },
+                    leading: const Icon(LucideIcons.trophy, size: 14),
+                    trailing: state.connected
+                        ? const Icon(LucideIcons.check, size: 14)
+                        : null,
+                    child: Text(l10n.munkkiOpen),
                   ),
                   const Gap(6),
                 ],

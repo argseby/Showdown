@@ -162,9 +162,13 @@ const (
 	// and so has no vault for this to be about.
 	ErrNowPlayingOff   = "revoked_now_playing_disabled"
 	ErrRevokedIdentity = "revoked_identity_required"
-	ErrHandleTaken     = "handle_taken"
-	ErrBadCredentials  = "bad_credentials"
-	ErrInternal        = "internal_error"
+	// Wins sent to Munkki: off for this instance, or the code on the screen
+	// was not approved in time.
+	ErrMunkkiOff      = "munkki_disabled"
+	ErrMunkkiExpired  = "munkki_connect_expired"
+	ErrHandleTaken    = "handle_taken"
+	ErrBadCredentials = "bad_credentials"
+	ErrInternal       = "internal_error"
 )
 
 // ---- client payloads ------------------------------------------------------------

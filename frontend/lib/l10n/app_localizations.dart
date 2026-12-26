@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -859,6 +856,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That did not finish. Please try again.'**
   String get nowPlayingFailed;
+
+  /// No description provided for @munkkiOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Wins in Munkki'**
+  String get munkkiOpen;
+
+  /// No description provided for @munkkiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wins in Munkki'**
+  String get munkkiTitle;
+
+  /// No description provided for @munkkiBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Showdown tells Munkki when you win a round or make a royal flush. You decide on your phone whether your huddle hears about it.'**
+  String get munkkiBody;
+
+  /// No description provided for @munkkiPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Munkki learns what you won, when, and how many players and hands there were. Never the table, the other players or your chips.'**
+  String get munkkiPrivacy;
+
+  /// No description provided for @munkkiConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Munkki'**
+  String get munkkiConnect;
+
+  /// No description provided for @munkkiScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this code with your phone, then approve in Munkki.'**
+  String get munkkiScan;
+
+  /// No description provided for @munkkiScanElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Is Munkki on another device? Scan this code there.'**
+  String get munkkiScanElsewhere;
+
+  /// No description provided for @munkkiOpenHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Munkki here'**
+  String get munkkiOpenHere;
+
+  /// No description provided for @munkkiUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Munkki is not answering right now. Showdown keeps trying.'**
+  String get munkkiUnreachable;
+
+  /// No description provided for @munkkiConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected. Your wins go to Munkki.'**
+  String get munkkiConnected;
+
+  /// No description provided for @munkkiWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 win is still on its way.} other{{count} wins are still on their way.}}'**
+  String munkkiWaiting(int count);
+
+  /// No description provided for @munkkiGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Munkki no longer knows this connection. Connect again to carry on.'**
+  String get munkkiGone;
+
+  /// No description provided for @munkkiExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired. Please connect again.'**
+  String get munkkiExpired;
+
+  /// No description provided for @munkkiFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Please try again.'**
+  String get munkkiFailed;
+
+  /// No description provided for @munkkiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get munkkiOff;
+
+  /// No description provided for @munkkiOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Really disconnect? Showdown then stops telling Munkki about your wins. What you already shared stays in Munkki.'**
+  String get munkkiOffBody;
 
   /// No description provided for @accountRecoveryTitle.
   ///

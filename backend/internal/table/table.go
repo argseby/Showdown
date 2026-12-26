@@ -233,6 +233,9 @@ type Deps struct {
 	// either way. Inverted on purpose: the zero value gives the advice,
 	// which is the default everywhere.
 	NoAdvice bool
+	// Wins keeps the round wins and royal flushes of players who connected
+	// their Munkki account, for the server to send.
+	Wins bool
 }
 
 func (d Deps) withDefaults() Deps {

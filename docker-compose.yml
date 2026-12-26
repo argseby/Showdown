@@ -37,6 +37,8 @@ services:
       # The table a player is at, kept in their own revoked vault. Needs
       # REVOKED_SIGN_IN=true (see .env.example).
       REVOKED_NOW_PLAYING: ${REVOKED_NOW_PLAYING:-false}
+      # Where Munkki takes players' wins. Empty = off; needs ACCOUNTS=true.
+      MUNKKI_URL: ${MUNKKI_URL:-}
       # WEBRTC_STUN_URLS was called VOICE_STUN_URLS in the first releases; both work.
       WEBRTC_STUN_URLS: ${WEBRTC_STUN_URLS:-${VOICE_STUN_URLS:-}}
       WEBRTC_TURN_URLS: ${WEBRTC_TURN_URLS:-}

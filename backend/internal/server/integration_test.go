@@ -72,7 +72,7 @@ func newHarness(t *testing.T, dir, addr string, env ...map[string]string) *harne
 	}
 	// The registry takes the same dependencies the binary gives it, so a
 	// test that sets PLAYER_ADVICE sees what an instance with it set does.
-	reg := table.NewRegistry(table.Deps{Store: st, Log: log, NoAdvice: !cfg.PlayerAdvice, Delays: table.Delays{
+	reg := table.NewRegistry(table.Deps{Store: st, Log: log, NoAdvice: !cfg.PlayerAdvice, Wins: cfg.MunkkiURL != "", Delays: table.Delays{
 		Street: 20 * time.Millisecond, Runout: 20 * time.Millisecond, Showdown: 50 * time.Millisecond,
 	}}, 10)
 	if err := reg.LoadAll(context.Background()); err != nil {

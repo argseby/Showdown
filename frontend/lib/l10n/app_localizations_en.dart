@@ -444,6 +444,69 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nowPlayingFailed => 'That did not finish. Please try again.';
 
   @override
+  String get munkkiOpen => 'Wins in Munkki';
+
+  @override
+  String get munkkiTitle => 'Wins in Munkki';
+
+  @override
+  String get munkkiBody =>
+      'Showdown tells Munkki when you win a round or make a royal flush. You decide on your phone whether your huddle hears about it.';
+
+  @override
+  String get munkkiPrivacy =>
+      'Munkki learns what you won, when, and how many players and hands there were. Never the table, the other players or your chips.';
+
+  @override
+  String get munkkiConnect => 'Connect Munkki';
+
+  @override
+  String get munkkiScan =>
+      'Scan this code with your phone, then approve in Munkki.';
+
+  @override
+  String get munkkiScanElsewhere =>
+      'Is Munkki on another device? Scan this code there.';
+
+  @override
+  String get munkkiOpenHere => 'Open Munkki here';
+
+  @override
+  String get munkkiUnreachable =>
+      'Munkki is not answering right now. Showdown keeps trying.';
+
+  @override
+  String get munkkiConnected => 'Connected. Your wins go to Munkki.';
+
+  @override
+  String munkkiWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wins are still on their way.',
+      one: '1 win is still on its way.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get munkkiGone =>
+      'Munkki no longer knows this connection. Connect again to carry on.';
+
+  @override
+  String get munkkiExpired => 'This code has expired. Please connect again.';
+
+  @override
+  String get munkkiFailed => 'That did not work. Please try again.';
+
+  @override
+  String get munkkiOff => 'Disconnect';
+
+  @override
+  String get munkkiOffBody =>
+      'Really disconnect? Showdown then stops telling Munkki about your wins. What you already shared stays in Munkki.';
+
+  @override
   String get accountRecoveryTitle => 'Write this down';
 
   @override

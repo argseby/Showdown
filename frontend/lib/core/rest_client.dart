@@ -258,6 +258,16 @@ class RestClient {
     }
   }
 
+  /// Whether this instance offers to send a player's wins to Munkki.
+  Future<bool> munkkiEnabled() async {
+    try {
+      final json = await getJson('/api/config');
+      return json['munkki'] as bool? ?? false;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
   /// The revoked server the sign-in starts with. Empty when the server cannot
   /// be reached or names none; the sign-in then takes an answer from any.
   Future<String> revokedDefaultServer() async {

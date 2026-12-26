@@ -253,3 +253,28 @@ func TestRevokedSignIn(t *testing.T) {
 		t.Errorf("RevokedIssuers = %v", cfg.RevokedIssuers)
 	}
 }
+
+func TestMunkkiURL(t *testing.T) {
+	t.Parallel()
+	for value, ok := range map[string]bool{
+		"https://example.com/functions/v1/showdown": true,
+		"http://localhost:9999/hook":                true,
+		"http://127.0.0.1:9999":                     true,
+		"http://[::1]:9999":                         true,
+		"http://example.com/hook":                   false,
+		"http://localhost.example.com":              false,
+		"https://user:pw@example.com":               false,
+		"https://example.com/hook?key=1":            false,
+		"ftp://localhost/hook":                      false,
+		"example.com/hook":                          false,
+	} {
+		_, err := Load(env(map[string]string{"MUNKKI_URL": value, "ACCOUNTS": "true"}))
+		if (err == nil) != ok {
+			t.Errorf("%s: err = %v, want ok = %v", value, err, ok)
+		}
+	}
+	_, err := Load(env(map[string]string{"MUNKKI_URL": "https://example.com/hook"}))
+	if err == nil || !strings.Contains(err.Error(), "ACCOUNTS") {
+		t.Errorf("without profiles: %v", err)
+	}
+}

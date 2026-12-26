@@ -466,6 +466,7 @@ func (t *Table) finishHand() {
 	// Before the per-hand flags are cleared and a leaving player's seat is
 	// freed: the profile rows need the hand exactly as it was played.
 	t.recordHandResults()
+	t.noteRoyalFlushes()
 	var leaving []*Player
 	for _, p := range t.seats[:maxSeats] {
 		if p == nil || !p.inHand {
@@ -637,6 +638,7 @@ func (t *Table) endTable() {
 	}
 	t.recordRoundResults()
 	t.recordRoundStandings()
+	t.noteRoundWin()
 	// Taken before a new round resets every stack and statistic: from here
 	// on this is the only readable record of how the round went.
 	standings := t.leaderboard()

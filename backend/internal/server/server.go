@@ -12,6 +12,7 @@ import (
 
 	"showdown/internal/buildinfo"
 	"showdown/internal/config"
+	"showdown/internal/munkki"
 	"showdown/internal/revokedauth"
 	"showdown/internal/store"
 	"showdown/internal/table"
@@ -51,6 +52,11 @@ type Server struct {
 	npDirty         map[string]bool
 	npWake          chan struct{}
 
+	// munkki sends players' wins; nil when the instance does not offer it.
+	// munkkiConnects holds the connections waiting for approval.
+	munkki         *munkki.Client
+	munkkiConnects *munkkiConnects
+
 	// users holds the open user sockets (/ws/me), one profile to many
 	// devices; nil is fine and simply means nobody is reachable.
 	users *userHub
@@ -89,6 +95,10 @@ func New(cfg config.Config, st *store.Store, reg *table.Registry, log *slog.Logg
 				s.revokedConnects = newRevokedConnects()
 			}
 		}
+	}
+	if cfg.Accounts && cfg.MunkkiURL != "" {
+		s.munkki = munkki.New(cfg.MunkkiURL)
+		s.munkkiConnects = &munkkiConnects{open: map[string]munkkiPending{}}
 	}
 	s.routes()
 	return s
@@ -150,6 +160,11 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/accounts/revoked/connect/wait", s.rateLimited(s.limRevokedWait, s.handleRevokedConnectWait))
 	s.mux.HandleFunc("GET /api/accounts/me/now-playing", s.rateLimited(s.limAccount, s.handleNowPlaying))
 	s.mux.HandleFunc("DELETE /api/accounts/me/now-playing", s.rateLimited(s.limAccount, s.handleNowPlayingOff))
+
+	s.mux.HandleFunc("POST /api/accounts/me/munkki/connect", s.rateLimited(s.limAccount, s.handleMunkkiConnect))
+	s.mux.HandleFunc("POST /api/accounts/me/munkki/wait", s.rateLimited(s.limRevokedWait, s.handleMunkkiWait))
+	s.mux.HandleFunc("GET /api/accounts/me/munkki", s.rateLimited(s.limInfo, s.handleMunkki))
+	s.mux.HandleFunc("DELETE /api/accounts/me/munkki", s.rateLimited(s.limAccount, s.handleMunkkiOff))
 
 	// Table admin: every route is guarded by the table's own admin token.
 	s.mux.HandleFunc("GET /api/admin/tables/{id}", s.requireTableAdmin(s.handleAdminGetTable))
@@ -238,6 +253,8 @@ func (s *Server) handleConfig(w http.ResponseWriter, _ *http.Request) {
 		// Whether a signed-in player can have this instance keep the
 		// table they are at in their own revoked vault.
 		"revoked_now_playing": s.nowPlayingOn(),
+		// Whether a signed-in player can have their wins sent to Munkki.
+		"munkki": s.munkki != nil,
 		// Whether this instance lets a player be told what to do on their
 		// turn; with it off no client offers the recommendation. What a
 		// player's own cards make is theirs either way.

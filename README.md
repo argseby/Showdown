@@ -68,6 +68,12 @@ always play.
   chat, a forum signature or a stream overlay. It never reads anything of theirs, a
   closed table is named without its address, and the player pauses, narrows or revokes
   it in their Revoked app at any time.
+- Wins in Munkki (`MUNKKI_URL`): a player with a profile can connect their Munkki
+  account by scanning a code, and this instance then tells Munkki when they win a round
+  or make a royal flush. It never holds a huddle key: the phone encrypts and posts. The
+  message says what was won, when, and how many players and hands there were — never the
+  table, the other players or the chips. Munkki has to support it; what its receiver
+  must do is in [docs/munkki.md](docs/munkki.md).
 - Friends: find someone by name or from their seat, and see where your friends are
   playing with the free seats and a way in. A friend at a table can call you over;
   requests and invitations reach you wherever you are in the app. Anyone can be
@@ -179,6 +185,7 @@ All settings live in `.env`; everything has a default.
 | `REVOKED_ISSUERS` | – | only these revoked servers; empty accepts any |
 | `REVOKED_DEFAULT_ISSUER` | `https://api.revoked.link` | the revoked server the sign-in starts with; players can change it |
 | `REVOKED_NOW_PLAYING` | `false` | let a player keep the table they are at in their own revoked vault (needs `REVOKED_SIGN_IN`) |
+| `MUNKKI_URL` | – | the address of Munkki's receiver for players' wins (`https`, no query; needs `ACCOUNTS`). Empty = off, nothing is sent |
 
 Rarely needed, add them to the `api` service environment: `MAX_CONNECTIONS_PER_IP`
 (50), `TRUST_PROXY` (`true`, rate limiting uses `X-Forwarded-For`), `LOG_LEVEL`
