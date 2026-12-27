@@ -13,9 +13,7 @@ import (
 	"time"
 
 	"showdown/internal/munkki"
-	"showdown/internal/poker"
 	"showdown/internal/store"
-	"showdown/internal/table"
 )
 
 // fakeMunkki is the receiver of docs/munkki.md. Like the real one it only
@@ -26,11 +24,11 @@ type fakeMunkki struct {
 	approved map[string]bool
 	// status, when set, is the answer to everything.
 	status int
-	got    []gotWin
+	got    []gotEvent
 	asked  int
 }
 
-type gotWin struct {
+type gotEvent struct {
 	fingerprint, id, kind, raw string
 }
 
@@ -51,7 +49,7 @@ func newFakeMunkki(t *testing.T) *fakeMunkki {
 		}
 		who := munkki.Fingerprint(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
 		if m.Type == "event" {
-			f.got = append(f.got, gotWin{who, m.ID, m.Kind, string(raw)})
+			f.got = append(f.got, gotEvent{who, m.ID, m.Kind, string(raw)})
 		}
 		switch {
 		case f.status != 0:
@@ -84,10 +82,10 @@ func (f *fakeMunkki) isApproved(fingerprint string) bool {
 	return f.approved[fingerprint]
 }
 
-func (f *fakeMunkki) wins() []gotWin {
+func (f *fakeMunkki) recaps() []gotEvent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]gotWin{}, f.got...)
+	return append([]gotEvent{}, f.got...)
 }
 
 func munkkiHarness(t *testing.T) (*harness, *fakeMunkki, *time.Time) {
@@ -150,10 +148,10 @@ func accountID(t *testing.T, h *harness, handle string) string {
 	return a.ID
 }
 
-func queueWin(t *testing.T, h *harness, id, account string, at time.Time) {
+func queueRecap(t *testing.T, h *harness, id, account string, at time.Time) {
 	t.Helper()
-	err := h.st.QueueMunkkiEvents(context.Background(), []store.MunkkiEventRow{
-		{ID: id, AccountID: account, Kind: "round_won", Data: []byte(`{"players":2}`), At: at.UnixMilli()},
+	err := h.st.QueueRecaps(context.Background(), "no table", 1, []store.MunkkiEventRow{
+		{ID: id, AccountID: account, Kind: munkki.KindRecap, Data: []byte(`{"players":2}`), At: at.UnixMilli()},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -193,91 +191,30 @@ func TestMunkkiNeedsAProfile(t *testing.T) {
 
 // The whole way: two profiles connect, play a real round over the table, and
 // the winner's Munkki — and nobody else's — hears about it, once.
-func TestMunkkiHearsAboutAWonRound(t *testing.T) {
-	t.Parallel()
-	h, f, clock := munkkiHarness(t)
-	tokens := map[string]string{"ann": signUp(t, h, "ann"), "ben": signUp(t, h, "ben")}
-	phones := map[string]string{}
-	for name, token := range tokens {
-		phones[name] = connectMunkki(t, h, f, clock, token)
-	}
-	settings := fastSettings()
-	settings["allow_rebuy"] = false
-	id, _ := h.createTable(settings)
-	tbl, _ := h.reg.Get(id)
-	seats := map[string]string{}
-	for name, token := range tokens {
-		status, out := h.request(http.MethodPost, "/api/tables/"+id+"/join", token, map[string]any{"name": name})
-		if status != http.StatusCreated {
-			t.Fatalf("join: %d %v", status, out)
-		}
-		seats[name] = out["player_id"].(string)
-	}
-	waitUntil(t, 40*time.Second, "the round to end", func() bool {
-		for _, player := range seats {
-			_ = tbl.Action(player, poker.Action{Kind: poker.AllIn})
-		}
-		return tbl.State() == table.StateEnded
-	})
-	winner := ""
-	waitUntil(t, 5*time.Second, "the win to be kept", func() bool {
-		for name, token := range tokens {
-			if munkkiState(t, h, token)["waiting"].(float64) > 0 {
-				winner = name
-			}
-		}
-		return winner != ""
-	})
-	*clock = time.Now().Add(time.Second)
-	h.s.sendWins(context.Background())
-	h.s.sendWins(context.Background())
-
-	rounds := 0
-	for _, w := range f.wins() {
-		if w.fingerprint != phones[winner] {
-			t.Errorf("%s went to somebody who did not win", w.kind)
-		}
-		if w.kind == "round_won" {
-			rounds++
-		}
-		for _, private := range []string{id, "Integration", `"ann"`, `"ben"`, "acc"} {
-			if strings.Contains(w.raw, private) {
-				t.Errorf("the message tells %q: %s", private, w.raw)
-			}
-		}
-	}
-	if rounds != 1 {
-		t.Errorf("%d round wins arrived, want 1: %+v", rounds, f.wins())
-	}
-	if n := munkkiState(t, h, tokens[winner])["waiting"]; n != 0.0 {
-		t.Errorf("%v wins still waiting", n)
-	}
-}
-
-func TestMunkkiOutageDelaysAWin(t *testing.T) {
+func TestMunkkiOutageDelaysARecap(t *testing.T) {
 	t.Parallel()
 	h, f, clock := munkkiHarness(t)
 	ann := signUp(t, h, "ann")
 	connectMunkki(t, h, f, clock, ann)
-	queueWin(t, h, "w1", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "w1", accountID(t, h, "ann"), *clock)
 
 	f.answer(http.StatusServiceUnavailable)
-	h.s.sendWins(context.Background())
-	h.s.sendWins(context.Background()) // not due yet
-	if n := len(f.wins()); n != 1 {
+	h.s.sendRecaps(context.Background())
+	h.s.sendRecaps(context.Background()) // not due yet
+	if n := len(f.recaps()); n != 1 {
 		t.Fatalf("%d attempts, want 1", n)
 	}
 	*clock = clock.Add(11 * time.Second)
-	h.s.sendWins(context.Background())
+	h.s.sendRecaps(context.Background())
 	*clock = clock.Add(11 * time.Second)
-	h.s.sendWins(context.Background()) // the second wait is longer
-	if n := len(f.wins()); n != 2 {
+	h.s.sendRecaps(context.Background()) // the second wait is longer
+	if n := len(f.recaps()); n != 2 {
 		t.Fatalf("%d attempts, want 2", n)
 	}
 	f.answer(0)
 	*clock = clock.Add(20 * time.Second)
-	h.s.sendWins(context.Background())
-	got := f.wins()
+	h.s.sendRecaps(context.Background())
+	got := f.recaps()
 	if len(got) != 3 || got[0].id != "w1" || got[2].id != "w1" {
 		t.Fatalf("attempts: %+v", got)
 	}
@@ -286,25 +223,25 @@ func TestMunkkiOutageDelaysAWin(t *testing.T) {
 	}
 
 	// One that nobody wanted for a day is let go.
-	queueWin(t, h, "w2", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "w2", accountID(t, h, "ann"), *clock)
 	f.answer(http.StatusServiceUnavailable)
 	*clock = clock.Add(25 * time.Hour)
-	h.s.sendWins(context.Background())
-	if s := munkkiState(t, h, ann); s["waiting"] != 0.0 || len(f.wins()) != 3 {
-		t.Errorf("an old win was kept or sent: %v", s)
+	h.s.sendRecaps(context.Background())
+	if s := munkkiState(t, h, ann); s["waiting"] != 0.0 || len(f.recaps()) != 3 {
+		t.Errorf("an old recap was kept or sent: %v", s)
 	}
 }
 
-func TestMunkkiRefusalDoesNotBlockTheNextWin(t *testing.T) {
+func TestMunkkiRefusalDoesNotBlockTheNextRecap(t *testing.T) {
 	t.Parallel()
 	h, f, clock := munkkiHarness(t)
 	ann := signUp(t, h, "ann")
 	connectMunkki(t, h, f, clock, ann)
-	queueWin(t, h, "w1", accountID(t, h, "ann"), *clock)
-	queueWin(t, h, "w2", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "w1", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "w2", accountID(t, h, "ann"), *clock)
 	f.answer(http.StatusUnprocessableEntity)
-	h.s.sendWins(context.Background())
-	if n := len(f.wins()); n != 2 {
+	h.s.sendRecaps(context.Background())
+	if n := len(f.recaps()); n != 2 {
 		t.Errorf("%d sent, want both", n)
 	}
 	if s := munkkiState(t, h, ann); s["waiting"] != 0.0 || s["connected"] != true {
@@ -318,14 +255,14 @@ func TestMunkkiEndedOnThePhone(t *testing.T) {
 	ann, ben := signUp(t, h, "ann"), signUp(t, h, "ben")
 	annsPhone := connectMunkki(t, h, f, clock, ann)
 	connectMunkki(t, h, f, clock, ben)
-	queueWin(t, h, "a1", accountID(t, h, "ann"), *clock)
-	queueWin(t, h, "a2", accountID(t, h, "ann"), *clock)
-	queueWin(t, h, "b1", accountID(t, h, "ben"), clock.Add(time.Millisecond))
+	queueRecap(t, h, "a1", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "a2", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "b1", accountID(t, h, "ben"), clock.Add(time.Millisecond))
 	*clock = clock.Add(time.Second)
 	f.approve(annsPhone, false)
-	h.s.sendWins(context.Background())
-	if n := len(f.wins()); n != 2 {
-		t.Errorf("%d sent, want one of ann's and ben's: %+v", n, f.wins())
+	h.s.sendRecaps(context.Background())
+	if n := len(f.recaps()); n != 2 {
+		t.Errorf("%d sent, want one of ann's and ben's: %+v", n, f.recaps())
 	}
 	if s := munkkiState(t, h, ann); s["connected"] != false || s["trouble"] != "gone" || s["waiting"] != 0.0 {
 		t.Errorf("ann: %v", s)
@@ -345,16 +282,16 @@ func TestMunkkiTurnedOffInShowdown(t *testing.T) {
 	h, f, clock := munkkiHarness(t)
 	ann := signUp(t, h, "ann")
 	phone := connectMunkki(t, h, f, clock, ann)
-	queueWin(t, h, "w1", accountID(t, h, "ann"), *clock)
+	queueRecap(t, h, "w1", accountID(t, h, "ann"), *clock)
 	if status, _ := h.request(http.MethodDelete, "/api/accounts/me/munkki", ann, nil); status != http.StatusNoContent {
 		t.Fatalf("off: %d", status)
 	}
 	if f.isApproved(phone) {
 		t.Error("munkki was not told")
 	}
-	h.s.sendWins(context.Background())
-	if len(f.wins()) != 0 {
-		t.Error("a win was sent after turning it off")
+	h.s.sendRecaps(context.Background())
+	if len(f.recaps()) != 0 {
+		t.Error("a recap was sent after turning it off")
 	}
 
 	// It ends here even while Munkki is down.

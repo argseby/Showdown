@@ -21,7 +21,7 @@ func TestSendCarriesTheSecretAndTheEvent(t *testing.T) {
 	}))
 	defer srv.Close()
 	err := New(srv.URL).Send(context.Background(), "s3cret", Event{
-		ID: "e1", Kind: "round_won", At: 5, Data: json.RawMessage(`{"players":2}`),
+		ID: "e1", Kind: KindRecap, At: 5, Data: json.RawMessage(`{"box":"AAEC"}`),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +29,7 @@ func TestSendCarriesTheSecretAndTheEvent(t *testing.T) {
 	if auth != "Bearer s3cret" {
 		t.Errorf("authorization = %q", auth)
 	}
-	if want := `{"v":1,"type":"event","id":"e1","kind":"round_won","at":5,"data":{"players":2}}`; body != want {
+	if want := `{"v":1,"type":"event","id":"e1","kind":"session_recap","at":5,"data":{"box":"AAEC"}}`; body != want {
 		t.Errorf("body = %s\nwant   %s", body, want)
 	}
 	if err := New(srv.URL).Status(context.Background(), "s3cret"); err != nil {
@@ -85,7 +85,11 @@ func TestAppLinkCarriesNoSecret(t *testing.T) {
 	if len(secret) != 43 || secret == NewSecret() {
 		t.Fatalf("secret %q", secret)
 	}
-	link := AppLink(secret, "Showdown (poker.example)")
+	key := NewRecapKey()
+	if len(key) != 43 || key == secret || key == NewRecapKey() {
+		t.Fatalf("key %q", key)
+	}
+	link := AppLink(secret, key, "Showdown (poker.example)")
 	if strings.Contains(link, secret) {
 		t.Fatal("the link shows the secret")
 	}
@@ -93,11 +97,39 @@ func TestAppLinkCarriesNoSecret(t *testing.T) {
 	if err != nil || u.Scheme != "munkki" || u.Host != "showdown" {
 		t.Fatalf("link %q: %v", link, err)
 	}
-	if u.Query().Get("connect") != Fingerprint(secret) || u.Query().Get("name") != "Showdown (poker.example)" {
+	if u.Query().Get("connect") != Fingerprint(secret) || u.Query().Get("name") != "Showdown (poker.example)" ||
+		u.Query().Get("key") != key {
 		t.Errorf("query %v", u.Query())
 	}
 	// Pinned, because the receiver computes the same thing in another language.
 	if got := Fingerprint("abc"); got != "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0" {
 		t.Errorf("fingerprint = %s", got)
+	}
+}
+
+// TestSealIsWhatTheAppOpens pins the example in docs/munkki.md: the app opens
+// the box in another language.
+func TestSealIsWhatTheAppOpens(t *testing.T) {
+	t.Parallel()
+	const key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+	nonce := []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}
+	got, err := seal(key, "e1", []byte(`{"v":1}`), nonce)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"box":"AAECAwQFBgcICQoLPCCgOf_Uv2Gxdvv_OTULED9jGx5DJg4"}`; string(got) != want {
+		t.Errorf("data = %s\nwant   %s", got, want)
+	}
+
+	// Never the same box twice, and no key is no box.
+	a, errA := Seal(key, "e1", []byte(`{"v":1}`))
+	b, errB := Seal(key, "e1", []byte(`{"v":1}`))
+	if errA != nil || errB != nil || string(a) == string(b) {
+		t.Errorf("%s and %s, %v, %v", a, b, errA, errB)
+	}
+	for _, bad := range []string{"", "AAEC", "not base64!"} {
+		if _, err := Seal(bad, "e1", nil); err == nil {
+			t.Errorf("sealed with %q", bad)
+		}
 	}
 }

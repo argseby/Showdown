@@ -1,15 +1,16 @@
 // Package munkki talks to the Munkki receiver: it asks whether a player has
-// approved a connection and hands over their wins. The contract is
-// docs/munkki.md.
+// approved a connection and hands over the recaps of their evenings. The
+// contract is docs/munkki.md.
 //
-// It never sees a huddle or a key of one. Munkki's huddles are end-to-end
-// encrypted, so what arrives there is only that something happened; the
-// player's phone turns it into something their huddle can read.
+// It never sees a huddle or a key of one, and the receiver never sees what
+// is in a recap: it is encrypted with a key only the player's phone has.
 package munkki
 
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -38,7 +39,11 @@ var (
 	ErrRefused = errors.New("munkki: message refused")
 )
 
-// Event is one win, as docs/munkki.md describes it.
+// KindRecap is the only kind of event there is.
+const KindRecap = "session_recap"
+
+// Event is one recap, as docs/munkki.md describes it. Its data is a box, see
+// Seal.
 type Event struct {
 	// ID stays the same however often the event is sent.
 	ID   string          `json:"id"`
@@ -76,7 +81,7 @@ func (c *Client) Status(ctx context.Context, secret string) error {
 	return c.post(ctx, secret, message{V: Version, Type: "status"})
 }
 
-// Send hands over one win.
+// Send hands over one recap.
 func (c *Client) Send(ctx context.Context, secret string, ev Event) error {
 	return c.post(ctx, secret, message{V: Version, Type: "event", Event: &ev})
 }
@@ -118,8 +123,43 @@ func (c *Client) post(ctx context.Context, secret string, m message) error {
 	}
 }
 
+// Seal encrypts a recap for the phone that has key, as the data of the event
+// called id. A box opens under that id only, so the receiver cannot pass an
+// old evening off as a new one.
+func Seal(key, id string, recap []byte) (json.RawMessage, error) {
+	nonce := make([]byte, nonceSize)
+	// See newRandom about the error.
+	_, _ = rand.Read(nonce)
+	return seal(key, id, recap, nonce)
+}
+
+const nonceSize = 12
+
+func seal(key, id string, recap, nonce []byte) (json.RawMessage, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(key)
+	if err != nil || len(raw) != 32 {
+		return nil, errors.New("munkki: not a recap key")
+	}
+	block, err := aes.NewCipher(raw)
+	if err != nil {
+		return nil, fmt.Errorf("munkki: seal: %w", err)
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, fmt.Errorf("munkki: seal: %w", err)
+	}
+	box := gcm.Seal(bytes.Clone(nonce), nonce, recap, []byte("showdown:"+KindRecap+":"+id))
+	return json.Marshal(map[string]string{"box": base64.RawURLEncoding.EncodeToString(box)})
+}
+
 // NewSecret makes the secret of a new connection.
-func NewSecret() string {
+func NewSecret() string { return newRandom() }
+
+// NewRecapKey makes the key its recaps are encrypted with. It has nothing to
+// do with the secret, which the receiver is shown with every request.
+func NewRecapKey() string { return newRandom() }
+
+func newRandom() string {
 	b := make([]byte, 32)
 	// crypto/rand.Read never returns an error; it ends the program when the
 	// system has no randomness to give.
@@ -135,8 +175,9 @@ func Fingerprint(secret string) string {
 }
 
 // AppLink opens the Munkki app with a connection to approve. It carries the
-// fingerprint only: whoever photographs the code has no credential.
-func AppLink(secret, instance string) string {
-	q := url.Values{"connect": {Fingerprint(secret)}, "name": {instance}}
+// fingerprint, not the secret, and the recap key, which opens nothing but
+// recaps: whoever photographs the code can neither send nor fetch one.
+func AppLink(secret, recapKey, instance string) string {
+	q := url.Values{"connect": {Fingerprint(secret)}, "key": {recapKey}, "name": {instance}}
 	return "munkki://showdown?" + q.Encode()
 }

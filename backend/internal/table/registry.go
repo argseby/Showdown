@@ -36,7 +36,14 @@ type Registry struct {
 	tables    map[string]*Table
 	deps      Deps
 	maxTables int
+	// beforeDelete is called with a table that has stopped, while what it
+	// stored is still there.
+	beforeDelete func(ctx context.Context, tableID string)
 }
+
+// BeforeDelete sets what happens to a table's records before they go with
+// it. To be called before the registry is in use.
+func (r *Registry) BeforeDelete(f func(ctx context.Context, tableID string)) { r.beforeDelete = f }
 
 // NewRegistry creates an empty registry.
 func NewRegistry(deps Deps, maxTables int) *Registry {
@@ -145,6 +152,9 @@ func (r *Registry) Delete(ctx context.Context, id string) error {
 	r.mu.Unlock()
 	t.Stop(ctx, protocol.CloseTableGone, "table_deleted")
 	if r.deps.Store != nil {
+		if r.beforeDelete != nil {
+			r.beforeDelete(ctx, id)
+		}
 		if err := r.deps.Store.DeleteTable(ctx, id); err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
 		}

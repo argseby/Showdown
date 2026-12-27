@@ -174,7 +174,7 @@ void main() {
       ..connected = true
       ..waiting = 2;
     await open(tester, api);
-    expect(find.text('2 wins are still on their way.'), findsOneWidget);
+    expect(find.text('2 recaps are still on their way.'), findsOneWidget);
     await tester.tap(key('munkki-off'));
     await tester.pumpAndSettle();
     expect(api.calls, isNot(contains('DELETE /api/accounts/me/munkki')));

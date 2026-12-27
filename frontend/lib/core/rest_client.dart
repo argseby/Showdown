@@ -258,7 +258,7 @@ class RestClient {
     }
   }
 
-  /// Whether this instance offers to send a player's wins to Munkki.
+  /// Whether this instance offers to send a player's poker nights to Munkki.
   Future<bool> munkkiEnabled() async {
     try {
       final json = await getJson('/api/config');

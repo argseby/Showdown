@@ -8,15 +8,15 @@ import (
 
 func link(t *testing.T, s *Store, accountID, secret string) {
 	t.Helper()
-	if err := s.SaveMunkkiLink(context.Background(), MunkkiLinkRow{AccountID: accountID, Secret: secret, CreatedAt: 1}); err != nil {
+	if err := s.SaveMunkkiLink(context.Background(), MunkkiLinkRow{AccountID: accountID, Secret: secret, RecapKey: "key-" + secret, CreatedAt: 1}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func queue(t *testing.T, s *Store, id, accountID string, at int64) {
 	t.Helper()
-	err := s.QueueMunkkiEvents(context.Background(), []MunkkiEventRow{
-		{ID: id, AccountID: accountID, Kind: "round_won", Data: []byte(`{}`), At: at},
+	err := s.QueueRecaps(context.Background(), "no table", 1, []MunkkiEventRow{
+		{ID: id, AccountID: accountID, Kind: "session_recap", Data: []byte(`{}`), At: at},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,6 @@ func TestMunkkiQueue(t *testing.T) {
 	// Ben never connected: nothing about him is kept.
 	queue(t, s, "e2", "u1", 20)
 	queue(t, s, "e1", "u1", 10)
-	queue(t, s, "e1", "u1", 10)
 	queue(t, s, "e3", "u2", 10)
 	if got := dueIDs(t, s, 20); got != "e1:one e2:one " {
 		t.Fatalf("due = %q", got)
@@ -63,7 +62,7 @@ func TestMunkkiQueue(t *testing.T) {
 		t.Errorf("due before the retry = %q", got)
 	}
 	rows, _ := s.DueMunkkiEvents(ctx, 100, 10)
-	if len(rows) != 2 || rows[0].ID != "e1" || rows[0].Attempts != 1 {
+	if len(rows) != 2 || rows[0].ID != "e1" || rows[0].Attempts != 1 || rows[0].RecapKey != "key-one" {
 		t.Errorf("due at the retry = %+v", rows)
 	}
 	if err := s.DeleteMunkkiEvent(ctx, "e1"); err != nil {
@@ -85,7 +84,7 @@ func TestMunkkiLinkEnds(t *testing.T) {
 	// Connecting again starts clean.
 	link(t, s, "u1", "new")
 	if got := dueIDs(t, s, 100); got != "" {
-		t.Errorf("wins of the old connection stayed: %q", got)
+		t.Errorf("recaps of the old connection stayed: %q", got)
 	}
 
 	// An answer about the old connection does not touch the new one.
@@ -102,7 +101,7 @@ func TestMunkkiLinkEnds(t *testing.T) {
 	}
 	queue(t, s, "e3", "u1", 10)
 	if n, _ := s.CountMunkkiEvents(ctx, "u1"); n != 0 {
-		t.Errorf("%d wins wait for a connection that is gone", n)
+		t.Errorf("%d recaps wait for a connection that is gone", n)
 	}
 	if l, err := s.MunkkiLink(ctx, "u1"); err != nil || l.Trouble != "gone" {
 		t.Errorf("link = %+v, %v", l, err)

@@ -30,7 +30,7 @@ final revokedNowPlayingProvider = FutureProvider<bool>(
   (ref) => ref.read(restClientProvider).revokedNowPlayingEnabled(),
 );
 
-/// Whether this instance offers to send a player's wins to Munkki.
+/// Whether this instance offers to send a player's poker nights to Munkki.
 final munkkiEnabledProvider = FutureProvider<bool>(
   (ref) => ref.read(restClientProvider).munkkiEnabled(),
 );

@@ -449,18 +449,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das ist nicht fertig geworden. Bitte versuche es noch einmal.';
 
   @override
-  String get munkkiOpen => 'Siege in Munkki';
+  String get munkkiOpen => 'Pokerabende in Munkki';
 
   @override
-  String get munkkiTitle => 'Siege in Munkki';
+  String get munkkiTitle => 'Pokerabende in Munkki';
 
   @override
   String get munkkiBody =>
-      'Showdown sagt Munkki Bescheid, wenn du eine Runde gewinnst oder einen Royal Flush triffst. Ob dein Huddle davon erfährt, entscheidest du auf deinem Handy.';
+      'Nach einem Pokerabend schickt Showdown deinem Munkki einen Rückblick: die Rangliste, den größten Pot, die besten Hände. Ob dein Huddle ihn sieht, entscheidest du auf deinem Handy.';
 
   @override
   String get munkkiPrivacy =>
-      'Munkki erfährt, was du gewonnen hast, wann und wie viele Spieler und Hände es waren. Nie den Tisch, die anderen Spieler oder deine Chips.';
+      'Der Rückblick nennt alle am Tisch und ihre Chips. Er ist verschlüsselt: Nur das Handy, das diesen Code scannt, kann ihn lesen, der Server von Munkki nicht.';
 
   @override
   String get munkkiConnect => 'Munkki verbinden';
@@ -481,15 +481,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Munkki antwortet gerade nicht. Showdown versucht es weiter.';
 
   @override
-  String get munkkiConnected => 'Verbunden. Deine Siege gehen an Munkki.';
+  String get munkkiConnected => 'Verbunden. Deine Pokerabende gehen an Munkki.';
 
   @override
   String munkkiWaiting(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Siege sind noch unterwegs.',
-      one: '1 Sieg ist noch unterwegs.',
+      other: '$count Rückblicke sind noch unterwegs.',
+      one: '1 Rückblick ist noch unterwegs.',
     );
     return '$_temp0';
   }
@@ -511,7 +511,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get munkkiOffBody =>
-      'Wirklich trennen? Showdown sagt Munkki dann nichts mehr über deine Siege. Was du schon geteilt hast, bleibt in Munkki.';
+      'Wirklich trennen? Showdown schickt Munkki dann keine Rückblicke mehr. Was du schon geteilt hast, bleibt in Munkki.';
 
   @override
   String get accountRecoveryTitle => 'Schreib das auf';

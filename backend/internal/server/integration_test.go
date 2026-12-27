@@ -44,6 +44,12 @@ type harness struct {
 // (for example ACCOUNTS) for the test.
 func newHarness(t *testing.T, dir, addr string, env ...map[string]string) *harness {
 	t.Helper()
+	return newHarnessWith(t, dir, addr, table.Deps{}, env...)
+}
+
+// newHarnessWith is newHarness with the chance (Shuffle, RandIntn) of deps.
+func newHarnessWith(t *testing.T, dir, addr string, deps table.Deps, env ...map[string]string) *harness {
+	t.Helper()
 	settings := map[string]string{"TRUST_PROXY": "false", "LOG_FORMAT": "text"}
 	for _, m := range env {
 		for k, v := range m {
@@ -72,9 +78,11 @@ func newHarness(t *testing.T, dir, addr string, env ...map[string]string) *harne
 	}
 	// The registry takes the same dependencies the binary gives it, so a
 	// test that sets PLAYER_ADVICE sees what an instance with it set does.
-	reg := table.NewRegistry(table.Deps{Store: st, Log: log, NoAdvice: !cfg.PlayerAdvice, Wins: cfg.MunkkiURL != "", Delays: table.Delays{
+	deps.Store, deps.Log, deps.NoAdvice = st, log, !cfg.PlayerAdvice
+	deps.Delays = table.Delays{
 		Street: 20 * time.Millisecond, Runout: 20 * time.Millisecond, Showdown: 50 * time.Millisecond,
-	}}, 10)
+	}
+	reg := table.NewRegistry(deps, 10)
 	if err := reg.LoadAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}

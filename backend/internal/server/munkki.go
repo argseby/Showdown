@@ -13,11 +13,11 @@ import (
 )
 
 const (
-	// munkkiEvery is how often the waiting wins are looked over: one
-	// indexed query, and soon enough for a round that has just ended.
+	// munkkiEvery is how often the evenings and the waiting recaps are
+	// looked over: two small queries, and often enough for the first retry.
 	munkkiEvery = 5 * time.Second
 	munkkiBatch = 50
-	// munkkiKeep is how long a win is worth telling.
+	// munkkiKeep is how long an evening is worth telling about.
 	munkkiKeep = 24 * time.Hour
 	// munkkiConnectLifetime is how long a code on the screen is good for.
 	munkkiConnectLifetime = 10 * time.Minute
@@ -35,6 +35,7 @@ var munkkiBackoff = []time.Duration{
 // approved yet.
 type munkkiPending struct {
 	secret  string
+	key     string
 	expires time.Time
 	asked   time.Time
 }
@@ -59,7 +60,7 @@ func (c *munkkiConnects) start(accountID string, now time.Time) munkkiPending {
 	if p, ok := c.open[accountID]; ok && p.expires.Sub(now) > munkkiConnectLifetime/2 {
 		return p
 	}
-	p := munkkiPending{secret: munkki.NewSecret(), expires: now.Add(munkkiConnectLifetime)}
+	p := munkkiPending{secret: munkki.NewSecret(), key: munkki.NewRecapKey(), expires: now.Add(munkkiConnectLifetime)}
 	c.open[accountID] = p
 	return p
 }
@@ -105,7 +106,7 @@ func (s *Server) requireMunkki(w http.ResponseWriter, r *http.Request) (store.Ac
 		return store.AccountRow{}, false
 	}
 	if s.munkki == nil {
-		writeError(w, http.StatusNotFound, protocol.ErrMunkkiOff, "this instance does not send wins to Munkki")
+		writeError(w, http.StatusNotFound, protocol.ErrMunkkiOff, "this instance does not send recaps to Munkki")
 		return store.AccountRow{}, false
 	}
 	return s.requireAccount(w, r)
@@ -119,7 +120,7 @@ func (s *Server) handleMunkkiConnect(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.munkkiConnects.start(a.ID, s.now())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"app_link":   munkki.AppLink(p.secret, s.nowPlayingName()),
+		"app_link":   munkki.AppLink(p.secret, p.key, s.nowPlayingName()),
 		"expires_at": p.expires.UnixMilli(),
 	})
 }
@@ -154,7 +155,7 @@ func (s *Server) handleMunkkiWait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.munkkiConnects.finish(a.ID, p.secret) {
-		row := store.MunkkiLinkRow{AccountID: a.ID, Secret: p.secret, CreatedAt: s.now().UnixMilli()}
+		row := store.MunkkiLinkRow{AccountID: a.ID, Secret: p.secret, RecapKey: p.key, CreatedAt: s.now().UnixMilli()}
 		if err := s.store.SaveMunkkiLink(r.Context(), row); err != nil {
 			s.log.Error("save munkki link", "err", err)
 			writeError(w, http.StatusInternalServerError, protocol.ErrInternal, "could not save the connection")
@@ -218,7 +219,7 @@ func (s *Server) handleMunkkiOff(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// RunMunkki sends the waiting wins until ctx is done. It is started by the
+// RunMunkki makes and sends recaps until ctx is done. It is started by the
 // binary and does nothing on an instance without MUNKKI_URL.
 func (s *Server) RunMunkki(ctx context.Context) {
 	if s.munkki == nil {
@@ -227,7 +228,8 @@ func (s *Server) RunMunkki(ctx context.Context) {
 	ticker := time.NewTicker(munkkiEvery)
 	defer ticker.Stop()
 	for {
-		s.sendWins(ctx)
+		s.makeRecaps(ctx)
+		s.sendRecaps(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -236,16 +238,16 @@ func (s *Server) RunMunkki(ctx context.Context) {
 	}
 }
 
-// sendWins sends what is due. When Munkki cannot be reached it stops at the
-// first win instead of waiting for every one of them in turn.
-func (s *Server) sendWins(ctx context.Context) {
+// sendRecaps sends what is due. When Munkki cannot be reached it stops at the
+// first recap instead of waiting for every one of them in turn.
+func (s *Server) sendRecaps(ctx context.Context) {
 	if s.munkki == nil || ctx.Err() != nil {
 		return
 	}
 	if n, err := s.store.ExpireMunkkiEvents(ctx, s.now().Add(-munkkiKeep).UnixMilli()); err != nil {
 		s.log.Error("expire munkki events", "err", err)
 	} else if n > 0 {
-		s.log.Warn("wins not delivered to munkki in time", "count", n)
+		s.log.Warn("recaps not delivered to munkki in time", "count", n)
 	}
 	due, err := s.store.DueMunkkiEvents(ctx, s.now().UnixMilli(), munkkiBatch)
 	if err != nil {
@@ -257,16 +259,25 @@ func (s *Server) sendWins(ctx context.Context) {
 		if ended[e.AccountID] {
 			continue
 		}
-		err := s.munkki.Send(ctx, e.Secret, munkki.Event{ID: e.ID, Kind: e.Kind, At: e.At, Data: e.Data})
+		box, err := munkki.Seal(e.RecapKey, e.ID, e.Data)
+		if err != nil {
+			s.log.Error("seal recap", "err", err)
+			if err := s.store.DeleteMunkkiEvent(ctx, e.ID); err != nil {
+				s.log.Error("munkki event", "err", err)
+				return
+			}
+			continue
+		}
+		err = s.munkki.Send(ctx, e.Secret, munkki.Event{ID: e.ID, Kind: e.Kind, At: e.At, Data: box})
 		switch {
 		case ctx.Err() != nil:
-			// Shutting down: the win stays and is sent after the restart.
+			// Shutting down: the recap stays and is sent after the restart.
 			return
 		case errors.Is(err, munkki.ErrNotConnected):
 			ended[e.AccountID] = true
 			err = s.store.EndMunkkiLink(ctx, e.AccountID, e.Secret)
 		case errors.Is(err, munkki.ErrRefused):
-			s.log.Warn("munkki refused a win", "kind", e.Kind, "err", err)
+			s.log.Warn("munkki refused a recap", "kind", e.Kind, "err", err)
 			err = s.store.DeleteMunkkiEvent(ctx, e.ID)
 		case err != nil:
 			s.log.Warn("munkki unreachable; will retry", "attempt", e.Attempts+1, "err", err)

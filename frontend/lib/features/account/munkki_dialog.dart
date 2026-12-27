@@ -10,9 +10,9 @@ import '../../core/account.dart';
 import '../../core/providers.dart';
 import '../../core/rest_client.dart';
 
-/// "Wins in Munkki": this instance tells the player's Munkki account when
-/// they win a round or make a royal flush. What becomes of it is decided on
-/// their phone.
+/// "Poker nights in Munkki": this instance sends the player's Munkki account
+/// a recap of every evening. The code carries the key it is encrypted with,
+/// and what becomes of it is decided on their phone.
 Future<void> showMunkkiDialog(BuildContext context) => showOverlay<void>(
   context,
   const DialogConfiguration(),

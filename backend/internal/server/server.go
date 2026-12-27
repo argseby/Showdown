@@ -52,7 +52,7 @@ type Server struct {
 	npDirty         map[string]bool
 	npWake          chan struct{}
 
-	// munkki sends players' wins; nil when the instance does not offer it.
+	// munkki sends players' recaps; nil when the instance does not offer it.
 	// munkkiConnects holds the connections waiting for approval.
 	munkki         *munkki.Client
 	munkkiConnects *munkkiConnects
@@ -99,6 +99,7 @@ func New(cfg config.Config, st *store.Store, reg *table.Registry, log *slog.Logg
 	if cfg.Accounts && cfg.MunkkiURL != "" {
 		s.munkki = munkki.New(cfg.MunkkiURL)
 		s.munkkiConnects = &munkkiConnects{open: map[string]munkkiPending{}}
+		reg.BeforeDelete(s.recapDeletedTable)
 	}
 	s.routes()
 	return s
@@ -253,7 +254,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, _ *http.Request) {
 		// Whether a signed-in player can have this instance keep the
 		// table they are at in their own revoked vault.
 		"revoked_now_playing": s.nowPlayingOn(),
-		// Whether a signed-in player can have their wins sent to Munkki.
+		// Whether a signed-in player can have their poker nights sent to Munkki.
 		"munkki": s.munkki != nil,
 		// Whether this instance lets a player be told what to do on their
 		// turn; with it off no client offers the recommendation. What a

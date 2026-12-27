@@ -339,7 +339,7 @@ const nowPlayingNone = (
 );
 
 /// Where a profile's connection to Munkki stands. [trouble] is "gone" once
-/// Munkki no longer knows it, [waiting] counts the wins not delivered yet.
+/// Munkki no longer knows it, [waiting] counts the recaps not delivered yet.
 typedef MunkkiLink = ({bool connected, String trouble, int waiting});
 
 const munkkiNone = (connected: false, trouble: '', waiting: 0);
@@ -520,7 +520,7 @@ class AccountApi {
     );
   }
 
-  /// Ends the connection; wins still waiting are dropped.
+  /// Ends the connection; recaps still waiting are dropped.
   Future<void> munkkiOff(String token) =>
       _rest.delete('/api/accounts/me/munkki', token: token);
 

@@ -863,25 +863,25 @@ abstract class AppLocalizations {
   /// No description provided for @munkkiOpen.
   ///
   /// In en, this message translates to:
-  /// **'Wins in Munkki'**
+  /// **'Poker nights in Munkki'**
   String get munkkiOpen;
 
   /// No description provided for @munkkiTitle.
   ///
   /// In en, this message translates to:
-  /// **'Wins in Munkki'**
+  /// **'Poker nights in Munkki'**
   String get munkkiTitle;
 
   /// No description provided for @munkkiBody.
   ///
   /// In en, this message translates to:
-  /// **'Showdown tells Munkki when you win a round or make a royal flush. You decide on your phone whether your huddle hears about it.'**
+  /// **'After an evening of poker, Showdown sends your Munkki a recap: the leaderboard, the biggest pot, the best hands. You decide on your phone whether your huddle gets to see it.'**
   String get munkkiBody;
 
   /// No description provided for @munkkiPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'Munkki learns what you won, when, and how many players and hands there were. Never the table, the other players or your chips.'**
+  /// **'The recap names everybody at the table and their chips. It is encrypted: only the phone that scans this code can read it, Munkki\'s server cannot.'**
   String get munkkiPrivacy;
 
   /// No description provided for @munkkiConnect.
@@ -917,13 +917,13 @@ abstract class AppLocalizations {
   /// No description provided for @munkkiConnected.
   ///
   /// In en, this message translates to:
-  /// **'Connected. Your wins go to Munkki.'**
+  /// **'Connected. Your poker nights go to Munkki.'**
   String get munkkiConnected;
 
   /// No description provided for @munkkiWaiting.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 win is still on its way.} other{{count} wins are still on their way.}}'**
+  /// **'{count, plural, =1{1 recap is still on its way.} other{{count} recaps are still on their way.}}'**
   String munkkiWaiting(int count);
 
   /// No description provided for @munkkiGone.
@@ -953,7 +953,7 @@ abstract class AppLocalizations {
   /// No description provided for @munkkiOffBody.
   ///
   /// In en, this message translates to:
-  /// **'Really disconnect? Showdown then stops telling Munkki about your wins. What you already shared stays in Munkki.'**
+  /// **'Really disconnect? Showdown then sends Munkki no more recaps. What you already shared stays in Munkki.'**
   String get munkkiOffBody;
 
   /// No description provided for @accountRecoveryTitle.

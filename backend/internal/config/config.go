@@ -69,9 +69,9 @@ type Config struct {
 	// player back to sits on it, so it cannot be guessed from a request.
 	PublicOrigin string
 
-	// MunkkiURL is where the wins of players who connected their Munkki
+	// MunkkiURL is where the recaps of players who connected their Munkki
 	// account are sent (docs/munkki.md). Empty, the default, switches the
-	// feature off. Needs Accounts: a win belongs to a profile.
+	// feature off. Needs Accounts: a recap belongs to a profile.
 	MunkkiURL string
 
 	LogLevel  string
@@ -197,7 +197,7 @@ func Load(getenv func(string) string) (Config, error) {
 			l.errorf("MUNKKI_URL: %v", err)
 		}
 		if !cfg.Accounts {
-			l.errorf("MUNKKI_URL needs ACCOUNTS=true: a win belongs to a profile")
+			l.errorf("MUNKKI_URL needs ACCOUNTS=true: a recap belongs to a profile")
 		}
 	}
 

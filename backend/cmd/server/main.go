@@ -96,7 +96,7 @@ func run() error {
 	}()
 
 	registry := table.NewRegistry(table.Deps{
-		Store: st, Log: log, NoAdvice: !cfg.PlayerAdvice, Wins: cfg.MunkkiURL != "",
+		Store: st, Log: log, NoAdvice: !cfg.PlayerAdvice,
 	}, cfg.MaxTables)
 	if err := registry.LoadAll(ctx); err != nil {
 		return fmt.Errorf("restore tables: %w", err)
@@ -116,7 +116,7 @@ func run() error {
 	// noticed on its next pass. Does nothing unless the instance offers
 	// it and somebody asked for it.
 	go srv.RunNowPlaying(ctx)
-	// Wins on their way to the players' Munkki accounts. Does nothing
+	// Recaps on their way to the players' Munkki accounts. Does nothing
 	// without MUNKKI_URL.
 	go srv.RunMunkki(ctx)
 	httpSrv := &http.Server{
