@@ -1,9 +1,12 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
+
+	"showdown/internal/botclient"
 )
 
 // TestIntegrationAddBot covers the route behind the invite dialog's "add a
@@ -37,16 +40,28 @@ func TestIntegrationAddBot(t *testing.T) {
 		ids = append(ids, out["player_id"].(string))
 	}
 
-	// Two bots at an otherwise empty table play hands on their own, and the
-	// seats report themselves as bots to everyone.
-	waitUntil(t, 60*time.Second, "two hands between bots", func() bool {
+	// The bots wait for somebody to play with. A program that joins from
+	// outside counts as somebody, and then they act on their own; the seats
+	// report themselves as bots to everyone.
+	ctx, cancel := context.WithCancel(context.Background())
+	program := botclient.New(botclient.Config{BaseURL: h.base, TableID: tableID, Name: "Program", Strategy: botclient.StrategyPassive, Seed: 1})
+	if err := program.Join(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, out := h.request(http.MethodGet, "/api/admin/tables/"+tableID, token, nil); out["hand_number"].(float64) != 0 {
+		t.Fatalf("hand %v was dealt to the server's bots alone", out["hand_number"])
+	}
+	bs := botSet{players: []*botclient.Bot{program}}
+	bs.start(ctx)
+	defer func() { cancel(); bs.wg.Wait() }()
+	waitUntil(t, 60*time.Second, "two hands with the bots", func() bool {
 		_, out := h.request(http.MethodGet, "/api/admin/tables/"+tableID, token, nil)
 		return out["hand_number"].(float64) >= 2
 	})
 	_, detail := h.request(http.MethodGet, "/api/admin/tables/"+tableID, token, nil)
 	players := detail["players"].([]any)
-	if len(players) != 2 {
-		t.Fatalf("players = %d, want 2", len(players))
+	if len(players) != 3 {
+		t.Fatalf("players = %d, want 3", len(players))
 	}
 	for _, p := range players {
 		pm := p.(map[string]any)
@@ -67,7 +82,7 @@ func TestIntegrationAddBot(t *testing.T) {
 	}
 	waitUntil(t, 30*time.Second, "the seat to clear", func() bool {
 		_, out := h.request(http.MethodGet, "/api/admin/tables/"+tableID, token, nil)
-		return len(out["players"].([]any)) == 1
+		return len(out["players"].([]any)) == 2
 	})
 }
 

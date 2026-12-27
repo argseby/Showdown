@@ -44,7 +44,7 @@ func (t *Table) scheduleStart() {
 	if t.state != StateRunning && !autoStarting {
 		return
 	}
-	if len(t.eligible()) < 2 {
+	if len(t.contenders()) == 0 {
 		return
 	}
 	t.startPending = true
@@ -58,13 +58,13 @@ func (t *Table) scheduleStart() {
 }
 
 // maybeStartHand deals a hand if the table is running (or auto-starts) and
-// at least two players are eligible.
+// there is somebody to deal to (see contenders).
 func (t *Table) maybeStartHand() {
 	if t.hand != nil {
 		return
 	}
-	eligible := t.eligible()
-	if len(eligible) < 2 {
+	eligible := t.contenders()
+	if len(eligible) == 0 {
 		return
 	}
 	if t.state == StateWaiting && t.settings.AutoStart {

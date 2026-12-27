@@ -475,6 +475,9 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   like anybody else. There is no route to remove one: the host kicks it.
 >   Bot seats are restored after a server restart — the seat survived, so the
 >   table starts playing it again, while a person's browser reconnects itself.
+>   These bots are not dealt a hand among themselves (2026-12-27): it takes a
+>   person or a connected bot program (`bot: true`) as well, see `docs/rules.md`
+>   §7.1.
 > - **The table's own record (2026-11-19).** `GET /api/tables/{id}/standings`
 >   (bearer = a player or spectator session of that table, or its admin token)
 >   answers `{table_id, table_name, rounds: [{index, round_start, hands, ended_at,

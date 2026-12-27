@@ -448,6 +448,43 @@ func (t *Table) eligible() []*Player {
 	return out
 }
 
+// contenders returns the players the next hand is dealt to, or nil when none
+// is due: with fewer than two eligible, or with nobody among them but the
+// bots this server plays. Those never leave and never tire, so a table left
+// to them would deal, and store, hands for as long as the server runs.
+//
+// A game without rebuys that has begun is the exception. It ends by itself
+// once one player has all the chips, and the placements of the people who
+// are already out wait for that.
+func (t *Table) contenders() []*Player {
+	out := t.eligible()
+	if len(out) < 2 {
+		return nil
+	}
+	if !t.settings.AllowRebuy && t.handNumber > t.roundStartHand {
+		return out
+	}
+	if !slices.ContainsFunc(out, t.playedFromOutside) {
+		return nil
+	}
+	return out
+}
+
+// playedFromOutside reports whether somebody other than this server plays
+// the seat: a person, connected or not (their missed turns sit them out), or
+// a bot program for as long as it is connected.
+func (t *Table) playedFromOutside(p *Player) bool {
+	if !p.Bot {
+		return true
+	}
+	c := t.playerClients[p.ID]
+	if c == nil {
+		return false
+	}
+	_, ours := c.Conn.(*botSeat)
+	return !ours
+}
+
 func (t *Table) betweenHands() bool { return t.hand == nil || t.hand.Done() }
 
 func (t *Table) handInProgress() bool { return t.hand != nil && !t.hand.Done() }
@@ -756,6 +793,10 @@ func (t *Table) Attach(c *Client) error {
 			}
 			t.playerClients[c.PlayerID] = c
 			p.Connected = true
+			if p.Bot {
+				// A bot program counts from here on, not from its join.
+				t.scheduleStart()
+			}
 		case RoleSpectator:
 			if !t.settings.AllowSpectators {
 				return ErrSpectatorsDisabled

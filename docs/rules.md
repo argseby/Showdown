@@ -12,6 +12,10 @@ simplification it says so. This section is moved verbatim to `docs/rules.md` in 
 1. A player is **eligible** for a hand if seated, `status == active`, and `stack > 0`.
 2. A hand starts only with ≥2 eligible players; otherwise the table idles and shows
    "waiting for players". `auto_start` or admin Start moves `waiting → running`.
+   At least one of them has to be somebody other than a bot the server plays: a person,
+   or a bot program connected from outside. Left to its own bots a table idles, and play
+   goes on once somebody joins, sits in or rebuys. A game without rebuys that has begun
+   is played to its end, because the placements depend on it.
 3. Players who join while a hand is running are seated immediately with status `active`
    and are dealt in from the next hand.
 
