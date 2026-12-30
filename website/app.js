@@ -64,7 +64,7 @@
   var installCode = document.getElementById('install-code');
   var copyFeedback;
 
-  if (navigator.clipboard) {
+  if (navigator.clipboard && copyButton) {
     copyButton.hidden = false;
     copyButton.addEventListener('click', async function () {
       clearTimeout(copyFeedback);
