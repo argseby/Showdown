@@ -39,18 +39,18 @@ class PlayingCardWidget extends StatelessWidget {
           highlight: highlighted
               ? (highlightColor ?? theme.colorScheme.primary)
               : null,
-          backColor: cardBack,
-          backAccent: const Color(0xFFFFFFFF),
+          backColor: theme.colorScheme.muted,
+          backEdge: Color.lerp(
+            theme.colorScheme.input,
+            theme.colorScheme.mutedForeground,
+            0.35,
+          )!,
           fourColor: fourColor,
         ),
       ),
     );
   }
 }
-
-/// Card back: a fixed navy in both themes (a theme colour turned the backs
-/// into black blocks in the light theme).
-const cardBack = Color(0xFF2B4C7E);
 
 /// The ring around the viewer's own five while they are still playing the
 /// hand. Teal on purpose: it has to read on a white card face and on the
@@ -105,14 +105,14 @@ class _CardPainter extends CustomPainter {
     required this.card,
     required this.highlight,
     required this.backColor,
-    required this.backAccent,
+    required this.backEdge,
     required this.fourColor,
   });
 
   final String? card;
   final Color? highlight;
   final Color backColor;
-  final Color backAccent;
+  final Color backEdge;
   final bool fourColor;
 
   @override
@@ -124,24 +124,24 @@ class _CardPainter extends CustomPainter {
     canvas.drawShadow(Path()..addRRect(r), const Color(0x66000000), 2, false);
     if (card == null) {
       canvas.drawRRect(r, Paint()..color = backColor);
-      final inner = r.deflate(size.width * 0.1);
       canvas.drawRRect(
-        inner,
+        r.deflate(0.5),
         Paint()
-          ..color = backAccent.withValues(alpha: 0.5)
+          ..color = backEdge
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
+          ..strokeWidth = 1,
       );
-      final stripe = Paint()
-        ..color = backAccent.withValues(alpha: 0.25)
-        ..strokeWidth = 1;
-      for (var y = inner.top + 6; y < inner.bottom; y += 6) {
-        canvas.drawLine(
-          Offset(inner.left + 3, y),
-          Offset(inner.right - 3, y),
-          stripe,
-        );
-      }
+      final suit = size.width * 0.42;
+      paintSuit(
+        canvas,
+        Rect.fromCenter(
+          center: size.center(Offset.zero),
+          width: suit,
+          height: suit,
+        ),
+        's',
+        backEdge,
+      );
       return;
     }
     canvas.drawRRect(r, Paint()..color = const Color(0xFFFFFFFF));
@@ -211,5 +211,6 @@ class _CardPainter extends CustomPainter {
       old.card != card ||
       old.highlight != highlight ||
       old.fourColor != fourColor ||
-      old.backColor != backColor;
+      old.backColor != backColor ||
+      old.backEdge != backEdge;
 }

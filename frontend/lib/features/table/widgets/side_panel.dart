@@ -6,6 +6,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../../app/l10n.dart';
 import '../../../app/preferences.dart';
+import '../../../app/theme.dart';
 import '../../../core/account.dart';
 import '../../../core/file_saver.dart';
 import '../../../core/formatting.dart';
@@ -179,90 +180,40 @@ class SidePanelState extends ConsumerState<SidePanel> {
     final l10n = context.l10n;
     final session = ref.watch(tableSessionProvider(widget.tableId));
     ref.listen(tableSessionProvider(widget.tableId), (_, _) => _markRead());
-    Widget label(String text, int unread) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(text),
-        if (unread > 0) ...[const Gap(6), PrimaryBadge(child: Text('$unread'))],
-      ],
-    );
     final adminToken = widget.adminToken;
     final tab = _tab;
-    // Four tabs for everyone; the host's pages live inside Settings.
-    final visible = [
-      PanelTab.chat,
-      PanelTab.log,
-      PanelTab.leaderboard,
-      PanelTab.settings,
-    ];
     // Phones: the text tabs do not fit in one row and the settings gear
     // ended up off-screen; icons with tooltips keep every tab in view.
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    Widget iconTab(IconData icon, String name) => Tooltip(
-      tooltip: TooltipContainer(child: Text(name)).call,
-      child: Icon(icon, size: 18),
-    );
     final unreadChat = tab == PanelTab.chat ? 0 : session.unreadChat;
     // Each tab is a control of its own (focus, A), for the controller.
-    Widget padTab(PanelTab t, Widget child) => Clickable(
-      focusNode: _tabFocus[t],
-      onPressed: () => _select(t),
-      child: child,
-    );
-    final tabs = Tabs(
-      index: visible.indexOf(tab),
-      onChanged: (i) => _select(visible[i]),
+    final tabs = Row(
       children: [
-        TabItem(
-          child: padTab(
-            PanelTab.chat,
-            narrow
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      iconTab(LucideIcons.messageCircle, l10n.tabChat),
-                      if (unreadChat > 0) ...[
-                        const Gap(4),
-                        PrimaryBadge(child: Text('$unreadChat')),
-                      ],
-                    ],
-                  )
-                : label(l10n.tabChat, unreadChat),
+        for (final (t, icon, name) in [
+          (PanelTab.chat, LucideIcons.messageCircle, l10n.tabChat),
+          (PanelTab.log, LucideIcons.scrollText, l10n.tabLog),
+          (PanelTab.leaderboard, LucideIcons.trophy, l10n.tabLeaderboard),
+          (PanelTab.settings, LucideIcons.settings, l10n.tabSettings),
+        ]) ...[
+          if (t != PanelTab.chat && !narrow) const Gap(20),
+          _expandIf(
+            narrow,
+            _PanelTabButton(
+              key: ValueKey('tab-${t.name}'),
+              focusNode: _tabFocus[t]!,
+              active: t == tab,
+              onPressed: () => _select(t),
+              // The log carries no counter: only chat messages are announced.
+              unread: t == PanelTab.chat ? unreadChat : 0,
+              child: narrow
+                  ? Tooltip(
+                      tooltip: TooltipContainer(child: Text(name)).call,
+                      child: Icon(icon, size: 18),
+                    )
+                  : Text(name),
+            ),
           ),
-        ),
-        // The log carries no counter: only chat messages are announced.
-        TabItem(
-          child: padTab(
-            PanelTab.log,
-            narrow
-                ? iconTab(LucideIcons.scrollText, l10n.tabLog)
-                : Text(l10n.tabLog),
-          ),
-        ),
-        TabItem(
-          child: padTab(
-            PanelTab.leaderboard,
-            narrow
-                ? iconTab(LucideIcons.trophy, l10n.tabLeaderboard)
-                : Text(l10n.tabLeaderboard),
-          ),
-        ),
-        TabItem(
-          key: const Key('tab-settings'),
-          child: padTab(
-            PanelTab.settings,
-            narrow
-                ? iconTab(LucideIcons.settings, l10n.tabSettings)
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.settings, size: 14),
-                      const Gap(6),
-                      Text(l10n.tabSettings),
-                    ],
-                  ),
-          ),
-        ),
+        ],
       ],
     );
     // Inside a settings page the tab strip gives way to a back button and
@@ -290,10 +241,12 @@ class SidePanelState extends ConsumerState<SidePanel> {
                 const Gap(4),
               ],
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: tabs,
-                ),
+                child: narrow
+                    ? tabs
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: tabs,
+                      ),
               ),
               if ((padHere ?? false) && narrow) ...[
                 const Gap(4),
@@ -325,8 +278,16 @@ class SidePanelState extends ConsumerState<SidePanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        header,
-        const Gap(8),
+        Container(
+          constraints: const BoxConstraints(minHeight: _tabStripHeight),
+          padding: EdgeInsets.symmetric(horizontal: page == null ? 16 : 8),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: Theme.of(context).colorScheme.border),
+            ),
+          ),
+          child: header,
+        ),
         Expanded(
           child: switch (tab) {
             PanelTab.chat => ChatPanel(
@@ -346,50 +307,169 @@ class SidePanelState extends ConsumerState<SidePanel> {
                   ref.watch(sessionProvider(widget.tableId)).value?.token,
               snapshot: session.snapshot,
             ),
-            PanelTab.settings => switch (page) {
-              null => _SettingsMenu(
-                isPlayer: session.isPlayer,
-                host: adminToken != null,
-                onOpen: (p) => setState(() => _page = p),
-              ),
-              SettingsPage.voice => widget.settings(SettingsPart.voice),
-              SettingsPage.preferences => widget.settings(
-                SettingsPart.preferences,
-              ),
-              SettingsPage.table => widget.settings(SettingsPart.table),
-              SettingsPage.hostRules => SingleChildScrollView(
-                child: TableRulesSection(
-                  key: const Key('table-rules'),
+            PanelTab.settings when page == null => _SettingsMenu(
+              isPlayer: session.isPlayer,
+              host: adminToken != null,
+              onOpen: (p) => setState(() => _page = p),
+            ),
+            PanelTab.settings => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: switch (page!) {
+                SettingsPage.voice => widget.settings(SettingsPart.voice),
+                SettingsPage.preferences => widget.settings(
+                  SettingsPart.preferences,
+                ),
+                SettingsPage.table => widget.settings(SettingsPart.table),
+                SettingsPage.hostRules => SingleChildScrollView(
+                  child: TableRulesSection(
+                    key: const Key('table-rules'),
+                    tableId: widget.tableId,
+                    token: adminToken!,
+                  ),
+                ),
+                SettingsPage.hostControls => AdminPanel(
                   tableId: widget.tableId,
                   token: adminToken!,
+                  part: AdminPart.controls,
                 ),
-              ),
-              SettingsPage.hostControls => AdminPanel(
-                tableId: widget.tableId,
-                token: adminToken!,
-                part: AdminPart.controls,
-              ),
-              SettingsPage.hostPlayers => AdminPanel(
-                tableId: widget.tableId,
-                token: adminToken!,
-                part: AdminPart.players,
-              ),
-              SettingsPage.hostChat => AdminPanel(
-                tableId: widget.tableId,
-                token: adminToken!,
-                part: AdminPart.chat,
-              ),
-              SettingsPage.hostHands => AdminPanel(
-                tableId: widget.tableId,
-                token: adminToken!,
-                part: AdminPart.hands,
-              ),
-            },
+                SettingsPage.hostPlayers => AdminPanel(
+                  tableId: widget.tableId,
+                  token: adminToken!,
+                  part: AdminPart.players,
+                ),
+                SettingsPage.hostChat => AdminPanel(
+                  tableId: widget.tableId,
+                  token: adminToken!,
+                  part: AdminPart.chat,
+                ),
+                SettingsPage.hostHands => AdminPanel(
+                  tableId: widget.tableId,
+                  token: adminToken!,
+                  part: AdminPart.hands,
+                ),
+              },
+            ),
           },
         ),
       ],
     );
   }
+}
+
+Widget _expandIf(bool expand, Widget child) =>
+    expand ? Expanded(child: child) : child;
+
+const double _tabStripHeight = 44;
+
+/// One tab of the strip: plain text (an icon on phones), the open one in the
+/// foreground colour with a line under it.
+class _PanelTabButton extends StatelessWidget {
+  const _PanelTabButton({
+    super.key,
+    required this.focusNode,
+    required this.active,
+    required this.onPressed,
+    required this.child,
+    required this.unread,
+  });
+
+  final FocusNode focusNode;
+  final bool active;
+  final VoidCallback onPressed;
+  final Widget child;
+  final int unread;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = active ? scheme.foreground : scheme.mutedForeground;
+    return Semantics(
+      selected: active,
+      child: Clickable(
+        focusNode: focusNode,
+        onPressed: onPressed,
+        mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+        child: Container(
+          height: _tabStripHeight,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: active
+                    ? scheme.foreground
+                    : scheme.foreground.withValues(alpha: 0),
+                width: 1.5,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DefaultTextStyle.merge(
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                ),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: color),
+                  child: child,
+                ),
+              ),
+              if (unread > 0) ...[
+                const Gap(6),
+                PrimaryBadge(child: Text('$unread')),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of the panel's lists: edge to edge with a line under it.
+class _PanelRow extends StatelessWidget {
+  const _PanelRow({
+    required this.child,
+    this.highlight = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+  });
+
+  final Widget child;
+  final bool highlight;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: highlight ? scheme.muted : null,
+        border: Border(bottom: BorderSide(color: scheme.border)),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// What stays at the bottom of a tab, under its list.
+class _PanelFooter extends StatelessWidget {
+  const _PanelFooter({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+    decoration: BoxDecoration(
+      border: Border(
+        top: BorderSide(color: Theme.of(context).colorScheme.border),
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// One line of the chat: a message or a system event.
@@ -498,6 +578,7 @@ class _ChatPanelState extends State<ChatPanel> {
               : ListView.builder(
                   controller: _scroll,
                   reverse: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: lines.length,
                   itemBuilder: (context, i) {
                     final line = lines[lines.length - 1 - i];
@@ -514,108 +595,100 @@ class _ChatPanelState extends State<ChatPanel> {
                                 ? 0.7
                                 : 0.4,
                           ).toColor();
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Container(
-                        padding: isAdmin
-                            ? const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              )
-                            : EdgeInsets.zero,
-                        decoration: isAdmin
-                            ? BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.12,
-                                ),
-                                borderRadius: BorderRadius.circular(4),
-                              )
-                            : null,
-                        // Selectable so a line can be picked up and copied
-                        // (a link someone posted, a name, the whole message).
-                        child: SelectableText.rich(
-                          TextSpan(
-                            children: [
+                    final muted = theme.colorScheme.mutedForeground;
+                    final time = TextSpan(
+                      text: formatClock(line.ts),
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        fontFamily: monoFont,
+                      ),
+                    );
+                    return Container(
+                      color: isAdmin ? theme.colorScheme.muted : null,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      // Selectable so a line can be picked up and copied
+                      // (a link someone posted, a name, the whole message).
+                      child: SelectableText.rich(
+                        TextSpan(
+                          children: [
+                            if (isSystem) ...[
+                              time,
+                              const TextSpan(text: '  '),
+                            ] else ...[
                               TextSpan(
-                                text: '${formatClock(line.ts)} ',
+                                text: _authorLabel(l10n, line),
                                 style: TextStyle(
-                                  color: theme.colorScheme.mutedForeground,
-                                  fontSize: 11,
-                                  fontFamily: 'GeistMono',
+                                  color: color,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              if (!isSystem)
-                                TextSpan(
-                                  text: '${_authorLabel(l10n, line)}: ',
-                                  style: TextStyle(
-                                    color: color,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ...cardSpans(
-                                line.text,
-                                style: isSystem
-                                    ? TextStyle(
-                                        color:
-                                            theme.colorScheme.mutedForeground,
-                                        fontStyle: FontStyle.italic,
-                                      )
-                                    : null,
-                              ),
+                              const TextSpan(text: '  '),
+                              time,
+                              const TextSpan(text: '\n'),
                             ],
-                          ),
-                          style: const TextStyle(fontSize: 13),
+                            ...cardSpans(
+                              line.text,
+                              style: isSystem ? TextStyle(color: muted) : null,
+                            ),
+                          ],
                         ),
+                        style: const TextStyle(fontSize: 14, height: 1.45),
                       ),
                     );
                   },
                 ),
         ),
-        const Gap(8),
-        if (disabledNote != null)
-          Text(
-            disabledNote,
-            style: TextStyle(
-              fontSize: 12,
-              color: theme.colorScheme.mutedForeground,
-            ),
-          )
-        else
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('chat-input'),
-                  controller: _controller,
-                  focusNode: widget.focusNode,
-                  placeholder: Text(l10n.chatPlaceholder),
-                  maxLength: 300,
-                  onSubmitted: (_) {
-                    _send();
-                    widget.focusNode.requestFocus();
-                  },
-                ),
-              ),
-              if (widget.onSay != null) ...[
-                const Gap(2),
-                Tooltip(
-                  tooltip: TooltipContainer(child: Text(l10n.sayButton)).call,
-                  child: GhostButton(
-                    key: const Key('chat-say'),
-                    density: ButtonDensity.icon,
-                    onPressed: widget.onSay,
-                    child: const Icon(LucideIcons.smile),
+        _PanelFooter(
+          child: disabledNote != null
+              ? Text(
+                  disabledNote,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.mutedForeground,
                   ),
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('chat-input'),
+                        controller: _controller,
+                        focusNode: widget.focusNode,
+                        placeholder: Text(l10n.chatPlaceholder),
+                        maxLength: 300,
+                        onSubmitted: (_) {
+                          _send();
+                          widget.focusNode.requestFocus();
+                        },
+                      ),
+                    ),
+                    if (widget.onSay != null) ...[
+                      const Gap(4),
+                      Tooltip(
+                        tooltip: TooltipContainer(child: Text(l10n.sayButton))
+                            .call,
+                        child: GhostButton(
+                          key: const Key('chat-say'),
+                          density: ButtonDensity.icon,
+                          onPressed: widget.onSay,
+                          child: const Icon(LucideIcons.smile),
+                        ),
+                      ),
+                    ],
+                    const Gap(4),
+                    GhostButton(
+                      density: ButtonDensity.icon,
+                      onPressed: _send,
+                      child: const Icon(LucideIcons.send),
+                    ),
+                  ],
                 ),
-              ],
-              const Gap(2),
-              GhostButton(
-                density: ButtonDensity.icon,
-                onPressed: _send,
-                child: const Icon(LucideIcons.send),
-              ),
-            ],
-          ),
+        ),
       ],
     );
   }
@@ -638,7 +711,7 @@ class HandLog extends ConsumerWidget {
     final bigBlind = session.snapshot?.table.settings.bigBlind ?? 0;
     String amount(int v) =>
         formatAmount(v, mode: chipDisplay, bigBlind: bigBlind, locale: locale);
-    final lines = <(int, String)>[];
+    final lines = <(int, String, GameEvent)>[];
     for (final e in session.log) {
       final text = logLineText(
         l10n,
@@ -647,7 +720,7 @@ class HandLog extends ConsumerWidget {
         locale: locale,
         amount: amount,
       );
-      if (text != null) lines.add((e.event.ts, text));
+      if (text != null) lines.add((e.event.ts, text, e.event));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -664,121 +737,140 @@ class HandLog extends ConsumerWidget {
                   reverse: true,
                   itemCount: lines.length,
                   itemBuilder: (context, i) {
-                    final (ts, text) = lines[lines.length - 1 - i];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${formatClock(ts)} ',
+                    final (ts, text, event) = lines[lines.length - 1 - i];
+                    // Where a hand or a street begins stands out, and so
+                    // does who won.
+                    final opens =
+                        event.kind == 'hand_started' ||
+                        event.kind == 'street_dealt';
+                    return _PanelRow(
+                      highlight: opens,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          SizedBox(
+                            width: 52,
+                            child: Text(
+                              formatClock(ts),
                               style: TextStyle(
                                 color: theme.colorScheme.mutedForeground,
-                                fontSize: 11,
-                                fontFamily: 'GeistMono',
+                                fontSize: 12,
+                                fontFamily: monoFont,
                               ),
                             ),
-                            ...cardSpans(
-                              text,
-                              blackSuit: theme.colorScheme.foreground,
+                          ),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                children: cardSpans(
+                                  text,
+                                  blackSuit: theme.colorScheme.foreground,
+                                ),
+                              ),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: opens || event.kind == 'pot_awarded'
+                                    ? FontWeight.w600
+                                    : null,
+                              ),
                             ),
-                          ],
-                        ),
-                        style: const TextStyle(fontSize: 13),
+                          ),
+                        ],
                       ),
                     );
                   },
                 ),
         ),
-        const Gap(8),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            OutlineButton(
-              key: const Key('log-replay'),
-              size: ButtonSize.small,
-              leading: const Icon(LucideIcons.rotateCcw),
-              onPressed: onReplay,
-              child: Text(l10n.replayOpen),
-            ),
-            OutlineButton(
-              key: const Key('log-export-text'),
-              size: ButtonSize.small,
-              leading: const Icon(LucideIcons.download),
-              onPressed: lines.isEmpty
-                  ? null
-                  : () {
-                      FileSaver.create().saveText(
-                        'showdown-${session.snapshot?.table.id ?? 'table'}.txt',
-                        lines
-                            .map((l) => '${formatClock(l.$1)} ${l.$2}')
-                            .join('\n'),
-                      );
-                      showToast(
-                        context: context,
-                        location: ToastLocation.bottomCenter,
-                        builder: (context, overlay) =>
-                            SurfaceCard(child: Text(l10n.logExported)),
-                      );
-                    },
-              child: Text(l10n.logExportText),
-            ),
-            OutlineButton(
-              key: const Key('log-export-json'),
-              size: ButtonSize.small,
-              leading: const Icon(LucideIcons.fileJson),
-              onPressed: session.log.isEmpty
-                  ? null
-                  : () {
-                      FileSaver.create().saveText(
-                        'showdown-${session.snapshot?.table.id ?? 'table'}.json',
-                        jsonEncode([
-                          for (final e in session.log)
-                            {
-                              'hand': e.handNumber,
-                              'names': {
-                                for (final n in e.names.entries)
-                                  '${n.key}': n.value,
-                              },
-                              'event': e.event.toJson(),
-                            },
-                        ]),
-                        mimeType: 'application/json',
-                      );
-                      showToast(
-                        context: context,
-                        location: ToastLocation.bottomCenter,
-                        builder: (context, overlay) =>
-                            SurfaceCard(child: Text(l10n.logExported)),
-                      );
-                    },
-              child: Text(l10n.logExportJson),
-            ),
-            OutlineButton(
-              size: ButtonSize.small,
-              leading: const Icon(LucideIcons.copy),
-              onPressed: lines.isEmpty
-                  ? null
-                  : () {
-                      Clipboard.setData(
-                        ClipboardData(
-                          text: lines
+        _PanelFooter(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              OutlineButton(
+                key: const Key('log-replay'),
+                size: ButtonSize.small,
+                leading: const Icon(LucideIcons.rotateCcw),
+                onPressed: onReplay,
+                child: Text(l10n.replayOpen),
+              ),
+              OutlineButton(
+                key: const Key('log-export-text'),
+                size: ButtonSize.small,
+                leading: const Icon(LucideIcons.download),
+                onPressed: lines.isEmpty
+                    ? null
+                    : () {
+                        FileSaver.create().saveText(
+                          'showdown-${session.snapshot?.table.id ?? 'table'}.txt',
+                          lines
                               .map((l) => '${formatClock(l.$1)} ${l.$2}')
                               .join('\n'),
-                        ),
-                      );
-                      showToast(
-                        context: context,
-                        location: ToastLocation.bottomCenter,
-                        builder: (context, overlay) =>
-                            SurfaceCard(child: Text(l10n.logCopied)),
-                      );
-                    },
-              child: Text(l10n.logCopy),
-            ),
-          ],
+                        );
+                        showToast(
+                          context: context,
+                          location: ToastLocation.bottomCenter,
+                          builder: (context, overlay) =>
+                              SurfaceCard(child: Text(l10n.logExported)),
+                        );
+                      },
+                child: Text(l10n.logExportText),
+              ),
+              OutlineButton(
+                key: const Key('log-export-json'),
+                size: ButtonSize.small,
+                leading: const Icon(LucideIcons.fileJson),
+                onPressed: session.log.isEmpty
+                    ? null
+                    : () {
+                        FileSaver.create().saveText(
+                          'showdown-${session.snapshot?.table.id ?? 'table'}.json',
+                          jsonEncode([
+                            for (final e in session.log)
+                              {
+                                'hand': e.handNumber,
+                                'names': {
+                                  for (final n in e.names.entries)
+                                    '${n.key}': n.value,
+                                },
+                                'event': e.event.toJson(),
+                              },
+                          ]),
+                          mimeType: 'application/json',
+                        );
+                        showToast(
+                          context: context,
+                          location: ToastLocation.bottomCenter,
+                          builder: (context, overlay) =>
+                              SurfaceCard(child: Text(l10n.logExported)),
+                        );
+                      },
+                child: Text(l10n.logExportJson),
+              ),
+              OutlineButton(
+                size: ButtonSize.small,
+                leading: const Icon(LucideIcons.copy),
+                onPressed: lines.isEmpty
+                    ? null
+                    : () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: lines
+                                .map((l) => '${formatClock(l.$1)} ${l.$2}')
+                                .join('\n'),
+                          ),
+                        );
+                        showToast(
+                          context: context,
+                          location: ToastLocation.bottomCenter,
+                          builder: (context, overlay) =>
+                              SurfaceCard(child: Text(l10n.logCopied)),
+                        );
+                      },
+                child: Text(l10n.logCopy),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -1022,14 +1114,20 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
       series,
     );
 
+    Widget inset(Widget child, {double top = 0, double bottom = 0}) => Padding(
+      padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
+      child: child,
+    );
+
     return ListView(
+      padding: EdgeInsets.zero,
       children: [
         // The table's own record, which survives the restart that puts every
         // stack back to the start money. It is what a group playing all
         // evening on one table actually keeps.
         if (rounds.isNotEmpty || hasLive)
           Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
               children: [
                 for (final (s, label) in [
@@ -1037,14 +1135,14 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
                   (_BoardScope.allTime, l10n.lbAllTime),
                 ]) ...[
                   if (s == scope)
-                    PrimaryButton(
+                    SecondaryButton(
                       key: Key('leaderboard-scope-${s.name}'),
                       size: ButtonSize.small,
                       onPressed: () {},
                       child: Text(label),
                     )
                   else
-                    OutlineButton(
+                    GhostButton(
                       key: Key('leaderboard-scope-${s.name}'),
                       size: ButtonSize.small,
                       onPressed: () => setState(() => _scope = s),
@@ -1059,7 +1157,7 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
           _LeaderboardSection(label: l10n.lbAllTime),
         if (standings.isLoading && record == null)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
                 SizedBox(
@@ -1071,33 +1169,47 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
             ),
           )
         else if (standings.hasError && record == null) ...[
-          Text(l10n.lbAllTimeFailed, style: muted),
+          inset(Text(l10n.lbAllTimeFailed, style: muted), top: 8),
           const Gap(4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GhostButton(
-              key: const Key('leaderboard-retry'),
-              size: ButtonSize.small,
-              onPressed: () => ref.invalidate(tableStandingsProvider(key!)),
-              child: Text(l10n.lbRetry),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: GhostButton(
+                key: const Key('leaderboard-retry'),
+                size: ButtonSize.small,
+                onPressed: () => ref.invalidate(tableStandingsProvider(key!)),
+                child: Text(l10n.lbRetry),
+              ),
             ),
           ),
         ] else if (board.isEmpty)
-          Text(
-            inSession ? l10n.lbSessionNote(0) : l10n.lbAllTimeEmpty,
-            style: muted,
+          inset(
+            Text(
+              inSession ? l10n.lbSessionNote(0) : l10n.lbAllTimeEmpty,
+              style: muted,
+            ),
+            top: 8,
+            bottom: 12,
           )
         else ...[
-          Text(
-            [
-              inSession
-                  ? l10n.lbSessionNote(scopeRounds.length)
-                  : l10n.lbAllTimeNote(scopeRounds.length),
-              if (hasLive) l10n.lbIncludesLive,
-            ].join(' · '),
-            style: muted,
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: theme.colorScheme.border),
+              ),
+            ),
+            child: Text(
+              [
+                inSession
+                    ? l10n.lbSessionNote(scopeRounds.length)
+                    : l10n.lbAllTimeNote(scopeRounds.length),
+                if (hasLive) l10n.lbIncludesLive,
+              ].join(' · '),
+              style: muted,
+            ),
           ),
-          const Gap(4),
           for (var i = 0; i < board.length; i++)
             _AllTimeRow(
               key: Key('alltime-row-$i'),
@@ -1112,37 +1224,48 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
                 liveRound: hasLive ? liveRound : null,
               ),
             ),
-          Text(l10n.lbPlayerDetailsHint, style: muted.copyWith(fontSize: 10)),
+          inset(
+            Text(l10n.lbPlayerDetailsHint, style: muted),
+            top: 8,
+            bottom: 8,
+          ),
 
           // How the evening went, not only where it ended: from the second
           // point on there is a line to draw.
           if (chartRounds.length >= 2) ...[
-            const Gap(10),
             _LeaderboardSection(label: l10n.lbChartTitle),
             if (board.length > chartTopPlayers)
-              Text(l10n.lbChartTop(chartTopPlayers), style: muted),
-            const Gap(4),
-            NetChart(
-              labels: [
-                for (final r in chartRounds)
-                  hasLive && r == liveRound ? l10n.lbLiveRound : '$r',
-              ],
-              series: series,
-              slotOf: slotOf,
-              amount: amount,
-              liveLast: hasLive,
+              inset(
+                Text(l10n.lbChartTop(chartTopPlayers), style: muted),
+                top: 8,
+              ),
+            inset(
+              top: 8,
+              bottom: 12,
+              NetChart(
+                labels: [
+                  for (final r in chartRounds)
+                    hasLive && r == liveRound ? l10n.lbLiveRound : '$r',
+                ],
+                series: series,
+                slotOf: slotOf,
+                amount: amount,
+                liveLast: hasLive,
+              ),
             ),
           ],
           if (scopeRounds.isNotEmpty) ...[
-            const Gap(10),
             _LeaderboardSection(label: l10n.lbRounds),
             for (final r in scopeRounds.reversed)
-              RoundSummaryRow(round: r, amount: amount, muted: muted),
+              _PanelRow(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: RoundSummaryRow(round: r, amount: amount, muted: muted),
+              ),
           ],
         ],
-        const Gap(6),
-        const Divider(),
-
         // The round that finished before this one: the stacks and statistics
         // below were reset when the new round opened.
         if (last != null) ...[
@@ -1158,8 +1281,6 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
               amount: amount,
               muted: muted,
             ),
-          const Gap(6),
-          const Divider(),
         ],
         _LeaderboardSection(label: l10n.thisRound),
         for (var i = 0; i < entries.length; i++)
@@ -1173,18 +1294,19 @@ class _TableLeaderboardState extends ConsumerState<TableLeaderboard> {
 
         // Always available, whatever is on screen: an empty table prints an
         // empty board, which is still an answer.
-        const Gap(10),
-        const Divider(),
-        const Gap(6),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlineButton(
-            key: const Key('leaderboard-export-pdf'),
-            size: ButtonSize.small,
-            leading: const Icon(LucideIcons.fileDown),
-            onPressed: _exporting ? null : () => _export(record),
-            child: Text(l10n.lbExportPdf),
+        inset(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlineButton(
+              key: const Key('leaderboard-export-pdf'),
+              size: ButtonSize.small,
+              leading: const Icon(LucideIcons.fileDown),
+              onPressed: _exporting ? null : () => _export(record),
+              child: Text(l10n.lbExportPdf),
+            ),
           ),
+          top: 12,
+          bottom: 16,
         ),
       ],
     );
@@ -1225,8 +1347,7 @@ class _AllTimeRow extends StatelessWidget {
   Widget _row(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+    return _PanelRow(
       child: Row(
         children: [
           SizedBox(width: 22, child: Text('${index + 1}.', style: muted)),
@@ -1242,7 +1363,10 @@ class _AllTimeRow extends StatelessWidget {
                       child: Text(
                         e.name,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     if (e.bot) ...[
@@ -1278,9 +1402,10 @@ class _AllTimeRow extends StatelessWidget {
           Text(
             e.net > 0 ? '+${amount(e.net)}' : amount(e.net),
             style: TextStyle(
-              fontWeight: FontWeight.w700,
+              fontFamily: monoFont,
+              fontWeight: FontWeight.w600,
               color: e.net > 0
-                  ? Colors.green
+                  ? theme.colorScheme.primary
                   : e.net < 0
                   ? theme.colorScheme.destructive
                   : theme.colorScheme.mutedForeground,
@@ -1299,10 +1424,20 @@ class _LeaderboardSection extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4, bottom: 2),
-    child: Text(label).muted().small().semiBold(),
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return _PanelRow(
+      highlight: true,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: scheme.mutedForeground,
+        ),
+      ),
+    );
+  }
 }
 
 /// One player's line in the leaderboard.
@@ -1325,8 +1460,7 @@ class _LeaderboardRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+    return _PanelRow(
       child: Row(
         children: [
           SizedBox(
@@ -1347,7 +1481,10 @@ class _LeaderboardRow extends StatelessWidget {
                 Text(
                   e.name,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Row(
                   children: [
@@ -1417,15 +1554,15 @@ class _LeaderboardRow extends StatelessWidget {
             children: [
               Text(
                 amount(e.stack),
-                style: const TextStyle(fontFamily: 'GeistMono'),
+                style: const TextStyle(fontFamily: monoFont),
               ),
               Text(
                 (e.net > 0 ? '+' : '') + amount(e.net),
                 style: TextStyle(
-                  fontFamily: 'GeistMono',
-                  fontSize: 11,
+                  fontFamily: monoFont,
+                  fontSize: 12,
                   color: e.net > 0
-                      ? const Color(0xFF43A047)
+                      ? theme.colorScheme.primary
                       : (e.net < 0
                             ? theme.colorScheme.destructive
                             : theme.colorScheme.mutedForeground),
@@ -1450,8 +1587,8 @@ String _pageTitle(AppLocalizations l10n, SettingsPage page) => switch (page) {
   SettingsPage.hostHands => l10n.adminTabHands,
 };
 
-/// The root of the Settings tab: one row per page, the host's pages in
-/// their own section.
+/// The root of the Settings tab: one row per page, grouped in cards; the
+/// profile and the host's pages have their own.
 class _SettingsMenu extends ConsumerWidget {
   const _SettingsMenu({
     required this.isPlayer,
@@ -1466,245 +1603,245 @@ class _SettingsMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    Widget row(
+    _MenuRow page(
       SettingsPage page,
       IconData icon,
       String title,
       String subtitle, {
       required String keyName,
-    }) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: OutlineButton(
-        key: Key('settings-$keyName'),
-        onPressed: () => onOpen(page),
-        alignment: Alignment.centerLeft,
-        leading: Icon(icon, size: 18, color: theme.colorScheme.mutedForeground),
-        trailing: Icon(
-          LucideIcons.chevronRight,
-          size: 16,
-          color: theme.colorScheme.mutedForeground,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 11,
-                color: theme.colorScheme.mutedForeground,
-              ),
-            ),
-          ],
-        ),
-      ),
+    }) => _MenuRow(
+      key: Key('settings-$keyName'),
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      onPressed: () => onOpen(page),
     );
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 6),
-      child: Text(title.toUpperCase()).muted().xSmall().semiBold(),
-    );
+    // The profile, on the instances that have them: the same sheet the
+    // person in the app bar opens elsewhere.
+    final accounts = ref.watch(accountsEnabledProvider).value == true;
+    final account = accounts ? ref.watch(accountProvider).value : null;
+    // Friends: who is asking, who is playing, who to invite.
+    final waiting = account == null
+        ? 0
+        : ref.watch(friendsProvider).value?.waiting ?? 0;
     return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isPlayer)
-            row(
-              SettingsPage.voice,
-              LucideIcons.headphones,
-              l10n.settingsVoiceVideo,
-              l10n.settingsVoiceVideoHint,
-              keyName: 'voice',
-            ),
-          row(
-            SettingsPage.preferences,
-            LucideIcons.slidersHorizontal,
-            l10n.menuPreferences,
-            l10n.settingsPreferencesHint,
-            keyName: 'preferences',
+          _MenuCard(
+            rows: [
+              if (isPlayer)
+                page(
+                  SettingsPage.voice,
+                  LucideIcons.headphones,
+                  l10n.settingsVoiceVideo,
+                  l10n.settingsVoiceVideoHint,
+                  keyName: 'voice',
+                ),
+              page(
+                SettingsPage.preferences,
+                LucideIcons.slidersHorizontal,
+                l10n.menuPreferences,
+                l10n.settingsPreferencesHint,
+                keyName: 'preferences',
+              ),
+              page(
+                SettingsPage.table,
+                LucideIcons.armchair,
+                l10n.menuTable,
+                l10n.settingsTableHint,
+                keyName: 'table',
+              ),
+            ],
           ),
-          row(
-            SettingsPage.table,
-            LucideIcons.armchair,
-            l10n.menuTable,
-            l10n.settingsTableHint,
-            keyName: 'table',
-          ),
-          // The profile, on the instances that have them: the same sheet
-          // the person in the app bar opens elsewhere.
-          if (ref.watch(accountsEnabledProvider).value == true) ...[
-            section(l10n.accountMenu),
-            Builder(
-              builder: (context) {
-                final account = ref.watch(accountProvider).value;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: OutlineButton(
-                    key: const Key('settings-account'),
-                    onPressed: () => account == null
-                        ? showAccountDialog(context)
-                        : showAccountSheet(context),
-                    alignment: Alignment.centerLeft,
-                    leading: Icon(
-                      account == null
-                          ? LucideIcons.user
-                          : LucideIcons.userCheck,
-                      size: 18,
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                    trailing: Icon(
-                      LucideIcons.chevronRight,
-                      size: 16,
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          account == null
-                              ? l10n.accountSignIn
-                              : '@${account.handle}',
-                        ),
-                        Text(
-                          account == null
-                              ? l10n.accountGuestHint
-                              : l10n.accountMenuHint,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            // Friends: who is asking, who is playing, who to invite.
-            Builder(
-              builder: (context) {
-                if (ref.watch(accountProvider).value == null) {
-                  return const SizedBox.shrink();
-                }
-                final waiting = ref.watch(friendsProvider).value?.waiting ?? 0;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: OutlineButton(
+          if (accounts)
+            _MenuCard(
+              title: l10n.accountMenu,
+              rows: [
+                _MenuRow(
+                  key: const Key('settings-account'),
+                  icon: account == null
+                      ? LucideIcons.user
+                      : LucideIcons.userCheck,
+                  title: account == null
+                      ? l10n.accountSignIn
+                      : '@${account.handle}',
+                  subtitle: account == null
+                      ? l10n.accountGuestHint
+                      : l10n.accountMenuHint,
+                  onPressed: () => account == null
+                      ? showAccountDialog(context)
+                      : showAccountSheet(context),
+                ),
+                if (account != null) ...[
+                  _MenuRow(
                     key: const Key('settings-friends'),
+                    icon: LucideIcons.users,
+                    title: l10n.friendsOpen,
+                    subtitle: l10n.friendsMenuHint,
+                    count: waiting,
                     onPressed: () => showFriendsDialog(context),
-                    alignment: Alignment.centerLeft,
-                    leading: Icon(
-                      LucideIcons.users,
-                      size: 18,
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                    trailing: waiting == 0
-                        ? Icon(
-                            LucideIcons.chevronRight,
-                            size: 16,
-                            color: theme.colorScheme.mutedForeground,
-                          )
-                        : Text('$waiting').xSmall().semiBold(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(l10n.friendsOpen),
-                        Text(
-                          l10n.friendsMenuHint,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                );
-              },
-            ),
-            // The record itself, for a player who is signed in: the same
-            // dialog the profile sheet opens.
-            Builder(
-              builder: (context) {
-                if (ref.watch(accountProvider).value == null) {
-                  return const SizedBox.shrink();
-                }
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: OutlineButton(
+                  // The record itself: the same dialog the profile sheet
+                  // opens.
+                  _MenuRow(
                     key: const Key('settings-stats'),
+                    icon: LucideIcons.chartNoAxesColumn,
+                    title: l10n.statsOpen,
+                    subtitle: l10n.statsMenuHint,
                     onPressed: () => showStatsDialog(context),
-                    alignment: Alignment.centerLeft,
-                    leading: Icon(
-                      LucideIcons.chartNoAxesColumn,
-                      size: 18,
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                    trailing: Icon(
-                      LucideIcons.chevronRight,
-                      size: 16,
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(l10n.statsOpen),
-                        Text(
-                          l10n.statsMenuHint,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.mutedForeground,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                );
-              },
+                ],
+              ],
             ),
-          ],
-          if (host) ...[
-            section(l10n.tabAdmin),
-            row(
-              SettingsPage.hostControls,
-              LucideIcons.play,
-              l10n.hostControls,
-              l10n.hostControlsHint,
-              keyName: 'host-controls',
+          if (host)
+            _MenuCard(
+              title: l10n.tabAdmin,
+              rows: [
+                page(
+                  SettingsPage.hostControls,
+                  LucideIcons.play,
+                  l10n.hostControls,
+                  l10n.hostControlsHint,
+                  keyName: 'host-controls',
+                ),
+                page(
+                  SettingsPage.hostRules,
+                  LucideIcons.listChecks,
+                  l10n.settingsTableRules,
+                  l10n.settingsTableRulesHint,
+                  keyName: 'host-rules',
+                ),
+                page(
+                  SettingsPage.hostPlayers,
+                  LucideIcons.users,
+                  l10n.adminPlayers,
+                  l10n.hostPlayersHint,
+                  keyName: 'host-players',
+                ),
+                page(
+                  SettingsPage.hostChat,
+                  LucideIcons.messageSquareOff,
+                  l10n.hostChat,
+                  l10n.hostChatHint,
+                  keyName: 'host-chat',
+                ),
+                page(
+                  SettingsPage.hostHands,
+                  LucideIcons.history,
+                  l10n.adminTabHands,
+                  l10n.hostHandsHint,
+                  keyName: 'host-hands',
+                ),
+              ],
             ),
-            row(
-              SettingsPage.hostRules,
-              LucideIcons.listChecks,
-              l10n.settingsTableRules,
-              l10n.settingsTableRulesHint,
-              keyName: 'host-rules',
+        ],
+      ),
+    );
+  }
+}
+
+/// Rows of the settings menu in one bordered card, under an optional title.
+class _MenuCard extends StatelessWidget {
+  const _MenuCard({required this.rows, this.title});
+
+  final String? title;
+  final List<_MenuRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                title!,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: theme.colorScheme.mutedForeground,
+                ),
+              ),
             ),
-            row(
-              SettingsPage.hostPlayers,
-              LucideIcons.users,
-              l10n.adminPlayers,
-              l10n.hostPlayersHint,
-              keyName: 'host-players',
+          Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.card,
+              borderRadius: theme.borderRadiusLg,
             ),
-            row(
-              SettingsPage.hostChat,
-              LucideIcons.messageSquareOff,
-              l10n.hostChat,
-              l10n.hostChatHint,
-              keyName: 'host-chat',
+            // Over the rows, so that a hovered one does not cut the frame.
+            foregroundDecoration: BoxDecoration(
+              border: Border.all(color: theme.colorScheme.border),
+              borderRadius: theme.borderRadiusLg,
             ),
-            row(
-              SettingsPage.hostHands,
-              LucideIcons.history,
-              l10n.adminTabHands,
-              l10n.hostHandsHint,
-              keyName: 'host-hands',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0) const Divider(),
+                  row,
+                ],
+              ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One entry of the settings menu.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onPressed,
+    this.count = 0,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onPressed;
+
+  /// Something waits behind this row (friend requests).
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GhostButton(
+      onPressed: onPressed,
+      alignment: Alignment.centerLeft,
+      leading: Icon(icon, size: 18, color: scheme.mutedForeground),
+      trailing: count > 0
+          ? PrimaryBadge(child: Text('$count'))
+          : Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: scheme.mutedForeground,
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: TextStyle(color: scheme.foreground)),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              color: scheme.mutedForeground,
+            ),
+          ),
         ],
       ),
     );

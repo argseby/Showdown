@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:showdown/app/app.dart';
+import 'package:showdown/app/component_themes.dart';
 import 'package:showdown/app/l10n.dart';
 import 'package:showdown/app/router.dart';
 import 'package:showdown/app/scroll_behavior.dart';
@@ -43,8 +44,9 @@ Widget wrap(
       supportedLocales: AppLocalizations.supportedLocales,
       // Mirrors ShowdownApp: a drawer layer above everything, so an
       // adaptive popover has somewhere to go on a phone.
-      builder: (context, child) =>
-          DrawerOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppComponentThemes(
+        child: DrawerOverlay(child: child ?? const SizedBox.shrink()),
+      ),
       home: Scaffold(child: child),
     ),
   );
@@ -64,8 +66,9 @@ Widget wrapRouter({
       scrollBehavior: const NoScrollbarBehavior(),
       // Mirrors ShowdownApp: a drawer layer above the router, so a select
       // inside a dialog route can open on a phone.
-      builder: (context, child) =>
-          DrawerOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppComponentThemes(
+        child: DrawerOverlay(child: child ?? const SizedBox.shrink()),
+      ),
       theme: darkTheme,
       locale: const Locale('en'),
       localizationsDelegates: const [

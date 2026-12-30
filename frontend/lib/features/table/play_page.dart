@@ -8,6 +8,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
 import '../../app/preferences.dart';
+import '../../app/theme.dart';
 import '../../core/formatting.dart';
 import '../../core/gamepad/gamepad.dart';
 import '../../core/gamepad/pad_navigation.dart';
@@ -1737,10 +1738,7 @@ class _PlayPageState extends ConsumerState<PlayPage>
             children: [
               Expanded(child: table),
               VerticalDivider(color: theme.colorScheme.border, width: 1),
-              SizedBox(
-                width: width >= 1440 ? 420 : 380,
-                child: Padding(padding: const EdgeInsets.all(10), child: panel),
-              ),
+              SizedBox(width: width >= 1440 ? 420 : 380, child: panel),
             ],
           )
         : table;
@@ -1798,9 +1796,7 @@ class _PlayPageState extends ConsumerState<PlayPage>
         height: MediaQuery.sizeOf(context).height * 0.7,
         child: Column(
           children: [
-            Expanded(
-              child: Padding(padding: const EdgeInsets.all(12), child: panel),
-            ),
+            Expanded(child: panel),
             // The sheet covers the strip under the action bar.
             const PadHintBar(),
           ],
@@ -1927,7 +1923,7 @@ class _RoundResultOverlay extends StatelessWidget {
                         Expanded(child: Text(e.name)),
                         Text(
                           formatChips(e.stack, locale),
-                          style: const TextStyle(fontFamily: 'GeistMono'),
+                          style: const TextStyle(fontFamily: monoFont),
                         ),
                         const Gap(12),
                         SizedBox(
@@ -1935,7 +1931,7 @@ class _RoundResultOverlay extends StatelessWidget {
                           child: Text(
                             (e.net > 0 ? '+' : '') + formatChips(e.net, locale),
                             textAlign: TextAlign.right,
-                            style: const TextStyle(fontFamily: 'GeistMono'),
+                            style: const TextStyle(fontFamily: monoFont),
                           ),
                         ),
                       ],
@@ -2038,14 +2034,12 @@ class _PhaseStripState extends ConsumerState<_PhaseStrip>
       _PhaseKind.nextHand => l10n.nextHandIn(secs),
       _PhaseKind.idle => info.name ?? '',
     };
-    final bg = urgent
-        ? theme.colorScheme.destructive
+    final colors = AppColors.of(context);
+    final (bg, fg) = urgent
+        ? (colors.destructiveSolid, colors.destructiveSolidForeground)
         : mine
-        ? theme.colorScheme.primary
-        : theme.colorScheme.muted;
-    final fg = mine
-        ? theme.colorScheme.primaryForeground
-        : theme.colorScheme.mutedForeground;
+        ? (colors.primarySolid, colors.primarySolidForeground)
+        : (theme.colorScheme.muted, theme.colorScheme.mutedForeground);
     // The winners are not named here: the table shows them (pot on
     // display, chips flying, "+amount" at the stack, spotlight).
     final style = TextStyle(

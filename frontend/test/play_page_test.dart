@@ -1376,7 +1376,10 @@ void main() {
       expect(find.textContaining('Round 1 '), findsOneWidget);
 
       // And the list prints at any time, whatever the table is doing.
-      await tester.tap(find.byKey(const Key('leaderboard-export-pdf')));
+      final export = find.byKey(const Key('leaderboard-export-pdf'));
+      await tester.ensureVisible(export);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(export);
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }

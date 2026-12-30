@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
+import '../../app/theme.dart';
 import '../../core/account.dart';
 import '../../core/rest_client.dart';
 import 'revoked_sign_in.dart';
@@ -189,7 +190,7 @@ class _AccountDialogState extends ConsumerState<AccountDialog> {
                 ),
                 child: SelectableText(
                   code,
-                  style: const TextStyle(fontFamily: 'GeistMono', fontSize: 15),
+                  style: const TextStyle(fontFamily: monoFont, fontSize: 15),
                   textAlign: TextAlign.center,
                 ),
               ),

@@ -224,7 +224,7 @@ void main() {
       // The control starts from the minimum bet, not last street's all-in,
       // and the range shown is this street's.
       expect(find.text('Bet 100'), findsOneWidget);
-      expect(find.text('Allowed: 100 - 8,450'), findsOneWidget);
+      expect(find.text('Between 100 and 8,450'), findsOneWidget);
       expect(find.text('Bet 8,450'), findsNothing);
     });
 
@@ -263,7 +263,7 @@ void main() {
       // Typing an out-of-range value shows the allowed range inline and clamps.
       await tester.enterText(find.byKey(const Key('raise-amount')), '99999');
       await tester.pumpAndSettle();
-      expect(find.text('Allowed: 600 - 8,450'), findsOneWidget);
+      expect(find.text('Between 600 and 8,450'), findsOneWidget);
       expect(state.confirm(), isTrue);
       expect(acted, ['raise:8450']);
       await tester.pumpAndSettle();

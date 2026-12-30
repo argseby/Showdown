@@ -1129,6 +1129,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get raiseToLabel => 'Raise to';
+
+  @override
   String raiseTo(String amount) {
     return 'Raise to $amount';
   }
@@ -1155,7 +1158,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String amountRange(String min, String max) {
-    return 'Allowed: $min - $max';
+    return 'Between $min and $max';
   }
 
   @override
@@ -1212,9 +1215,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get badgeWaiting => 'Next hand';
-
-  @override
-  String get badgeFolded => 'Folded';
 
   @override
   String get badgeNoAudio => 'No audio';

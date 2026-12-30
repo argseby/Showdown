@@ -3,6 +3,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
+import '../../app/theme.dart';
 import '../../core/rest_client.dart';
 import '../../core/session_store.dart';
 
@@ -90,7 +91,7 @@ Future<void> showQrDialog(BuildContext context, String title, String link) {
           const Gap(12),
           SelectableText(
             link,
-            style: const TextStyle(fontFamily: 'GeistMono', fontSize: 12),
+            style: const TextStyle(fontFamily: monoFont, fontSize: 12),
           ),
         ],
       ),

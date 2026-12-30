@@ -4,6 +4,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../../app/l10n.dart';
 import '../../../app/preferences.dart';
+import '../../../app/theme.dart';
 import '../../../core/formatting.dart';
 import '../../../core/peer_prefs.dart';
 import '../../../core/time_sync.dart';
@@ -13,6 +14,7 @@ import '../../../shared/chips.dart';
 import '../../../shared/fire_ring.dart';
 import '../../../shared/playing_card.dart';
 import '../../../shared/stickers.dart';
+import 'seat_pill.dart';
 
 /// One seat on the table: avatar with countdown ring, name, stack, badges,
 /// hole cards and the last action.
@@ -47,7 +49,20 @@ class SeatWidget extends ConsumerWidget {
     this.wonAmount,
     this.timeBankSeconds = 0,
     this.voiceLinkDown = false,
+    this.role,
+    this.pill,
   });
+
+  /// What a seat needs on a narrow table, one line of badges included; all
+  /// seats there are laid out for exactly this height.
+  static double compactHeight(double scale) => 81 * scale + 57;
+
+  /// Narrow table: the dealer or blind marker, pinned to the avatar.
+  final SeatRole? role;
+
+  /// Narrow table: the last action and bet, under the stack. On a wide one
+  /// both lie on the felt.
+  final Widget? pill;
 
   /// Voice chat: the player is in it, but the audio connection between the
   /// two browsers failed (no common route) and is being tried again.
@@ -133,27 +148,27 @@ class SeatWidget extends ConsumerWidget {
     final width = compact ? 84.0 : 112.0;
     if (p == null) {
       final active = onTakeSeat != null || pendingForViewer;
-      final disc = Container(
-        width: compact ? 36 : 44,
-        height: compact ? 36 : 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: pendingForViewer
-              ? theme.colorScheme.primary.withValues(alpha: 0.25)
-              : null,
-          border: Border.all(
-            color: active
+      // A dashed outline: a place, not a person. Green only for the seat
+      // the viewer is about to move to.
+      final discSize = compact ? 36.0 : 44.0;
+      final disc = DashedContainer(
+        strokeWidth: 4,
+        gap: 3,
+        color: pendingForViewer
+            ? theme.colorScheme.primary
+            : active
+            ? theme.colorScheme.mutedForeground
+            : theme.colorScheme.input,
+        borderRadius: BorderRadius.circular(discSize / 2),
+        child: SizedBox.square(
+          dimension: discSize,
+          child: Icon(
+            pendingForViewer ? LucideIcons.armchair : LucideIcons.plus,
+            size: 16,
+            color: pendingForViewer
                 ? theme.colorScheme.primary
-                : theme.colorScheme.border,
-            width: 1.5,
+                : theme.colorScheme.mutedForeground,
           ),
-        ),
-        child: Icon(
-          pendingForViewer ? LucideIcons.armchair : LucideIcons.plus,
-          size: 16,
-          color: active
-              ? theme.colorScheme.primary
-              : theme.colorScheme.mutedForeground,
         ),
       );
       final cardWidth = (compact ? 26.0 : 34.0) * scale;
@@ -281,7 +296,6 @@ class SeatWidget extends ConsumerWidget {
       );
     }
     if (inHand && p.allIn) badges.add(_Badge(l10n.badgeAllIn, primary: true));
-    if (inHand && p.folded) badges.add(_Badge(l10n.badgeFolded));
     if (hand?.straddleSeat == seat) badges.add(_Badge(l10n.badgeStraddle));
     if (timeBankActive) {
       badges.add(
@@ -302,6 +316,7 @@ class SeatWidget extends ConsumerWidget {
       badges.add(_Badge(l10n.badgeWaiting));
     }
 
+    final countsDown = isTurn && hand?.deadlineTs != null;
     final avatarStack = Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
@@ -319,7 +334,7 @@ class SeatWidget extends ConsumerWidget {
               ),
             ),
           ),
-        if (isTurn && hand?.deadlineTs != null)
+        if (countsDown)
           _CountdownRing(
             deadlineTs: hand!.deadlineTs!,
             totalMs: turnTimeMs,
@@ -337,34 +352,48 @@ class SeatWidget extends ConsumerWidget {
             border: winner
                 ? Border.all(color: winnerColor, width: 3)
                 : speaking && p.voice == 'on'
-                ? Border.all(color: const Color(0xFF43A047), width: 3)
-                : isViewer
+                ? Border.all(color: theme.colorScheme.primary, width: 3)
+                // The countdown ring marks the seat well enough by itself.
+                : isViewer && !countsDown
                 ? Border.all(color: theme.colorScheme.primary, width: 2)
                 : null,
           ),
-          child: video != null
-              // The camera tile wears the hat too: it stands in for the
-              // avatar, so it keeps what the player put on.
-              ? withHat(
-                  ClipOval(
-                    child: SizedBox(
-                      width: avatarSize,
-                      height: avatarSize,
-                      child: HtmlElementView(
-                        key: ValueKey(video),
-                        viewType: video,
+          child: Opacity(
+            opacity: folded ? foldedSeatOpacity : 1,
+            child: video != null
+                // The camera tile wears the hat too: it stands in for the
+                // avatar, so it keeps what the player put on.
+                ? withHat(
+                    ClipOval(
+                      child: SizedBox(
+                        width: avatarSize,
+                        height: avatarSize,
+                        child: HtmlElementView(
+                          key: ValueKey(video),
+                          viewType: video,
+                        ),
                       ),
                     ),
+                    size: avatarSize,
+                    hat: showHats ? p.hat : null,
+                  )
+                : PlayerAvatar(
+                    index: p.avatar,
+                    size: avatarSize,
+                    hat: showHats ? p.hat : null,
                   ),
-                  size: avatarSize,
-                  hat: showHats ? p.hat : null,
-                )
-              : PlayerAvatar(
-                  index: p.avatar,
-                  size: avatarSize,
-                  hat: showHats ? p.hat : null,
-                ),
+          ),
         ),
+        if (role != null)
+          Positioned(
+            right: -5,
+            bottom: 0,
+            child: RoleMarker(
+              key: ValueKey('marker-$seat'),
+              role: role!,
+              size: 18,
+            ),
+          ),
         if (winner)
           Positioned(
             left: compact ? -2 : 0,
@@ -480,6 +509,7 @@ class SeatWidget extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: compact ? 11 : 13,
                   fontWeight: isTurn ? FontWeight.w700 : FontWeight.w500,
+                  color: folded ? theme.colorScheme.mutedForeground : null,
                 ),
               ),
             ),
@@ -508,7 +538,12 @@ class SeatWidget extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (timeBankSeconds > 0) ...[
+              // Only where it says something: the viewer's own balance, a
+              // bank that is running, or one that has been spent from.
+              if (timeBankSeconds > 0 &&
+                  (isViewer ||
+                      timeBankActive ||
+                      (p.timeBank ?? 0) < timeBankSeconds)) ...[
                 Tooltip(
                   tooltip: TooltipContainer(
                     child: Text(l10n.timeBankLeft(p.timeBank ?? 0)),
@@ -544,9 +579,11 @@ class SeatWidget extends ConsumerWidget {
                   locale: locale,
                 ),
                 style: TextStyle(
-                  fontSize: compact ? 11 : 12,
-                  color: theme.colorScheme.mutedForeground,
-                  fontFamily: 'GeistMono',
+                  fontSize: compact ? 12 : 13,
+                  color: folded
+                      ? theme.colorScheme.mutedForeground
+                      : theme.colorScheme.foreground,
+                  fontFamily: monoFont,
                 ),
               ),
               if ((wonAmount ?? 0) > 0) ...[
@@ -557,25 +594,23 @@ class SeatWidget extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: compact ? 11 : 12,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF43A047),
-                    fontFamily: 'GeistMono',
+                    color: theme.colorScheme.primary,
+                    fontFamily: monoFont,
                   ),
                 ),
               ],
             ],
           ),
         ),
-        if (badges.isNotEmpty) ...[
+        if (badges.isNotEmpty || pill != null) ...[
           const Gap(2),
           Wrap(
             spacing: 2,
             runSpacing: 2,
             alignment: WrapAlignment.center,
-            children: badges,
+            children: [?pill, ...badges],
           ),
         ],
-        // The last action is not part of the seat box: the table view shows
-        // it next to the bet chips, on the felt side of every seat.
       ],
     );
     return SizedBox(
@@ -619,30 +654,8 @@ class SeatWidget extends ConsumerWidget {
 /// Opacity of a folded player's cards: still on the table, clearly out.
 const double foldedCardOpacity = 0.35;
 
-/// The text of a seat's last action ("Check", "Raise to 300").
-String actionLabel(
-  AppLocalizations l10n,
-  LastAction a, {
-  required ChipDisplay chipDisplay,
-  required int bigBlind,
-  required String locale,
-}) {
-  String amt(int v) =>
-      formatAmount(v, mode: chipDisplay, bigBlind: bigBlind, locale: locale);
-  switch (a.kind) {
-    case 'fold':
-      return l10n.fold;
-    case 'check':
-      return l10n.check;
-    case 'call':
-      return l10n.call(amt(a.amount));
-    case 'bet':
-      return l10n.betAmount(amt(a.amount));
-    case 'raise':
-      return l10n.raiseTo(amt(a.amount));
-  }
-  return a.kind;
-}
+/// Opacity of a folded player's avatar.
+const double foldedSeatOpacity = 0.45;
 
 /// Fades and slides a freshly dealt hand in from the table center.
 class _DealIn extends StatefulWidget {
@@ -706,7 +719,7 @@ class _PhraseBubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: theme.colorScheme.popover,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: theme.colorScheme.primary, width: 1.5),
+          border: Border.all(color: theme.colorScheme.input),
           boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
         ),
         child: ConstrainedBox(
@@ -805,79 +818,30 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bg = gold
-        ? goldColor
+    final scheme = theme.colorScheme;
+    // Quiet by default; green for what is decisive in the hand, red for a
+    // problem, and the pot's colour for its winner.
+    final (Color bg, Color edge, Color fg) = gold
+        ? (goldColor, goldColor, const Color(0xFF3A2A00))
         : primary
-        ? theme.colorScheme.primary
+        ? (
+            AppColors.of(context).primarySolid,
+            AppColors.of(context).primarySolid,
+            AppColors.of(context).primarySolidForeground,
+          )
         : destructive
-        ? theme.colorScheme.destructive
-        : theme.colorScheme.secondary;
-    final fg = gold
-        ? const Color(0xFF3A2A00)
-        : primary
-        ? theme.colorScheme.primaryForeground
-        : destructive
-        ? theme.colorScheme.primaryForeground
-        : theme.colorScheme.secondaryForeground;
+        ? (scheme.background, scheme.destructive, scheme.destructive)
+        : (scheme.background, scheme.input, scheme.mutedForeground);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: edge),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: fg),
-      ),
-    );
-  }
-}
-
-/// A label that fades a few seconds after it appears (the last action of a
-/// seat, shown on the felt side next to the bet chips).
-class FadingActionLabel extends StatefulWidget {
-  const FadingActionLabel({super.key, required this.text});
-  final String text;
-
-  @override
-  State<FadingActionLabel> createState() => _FadingLabelState();
-}
-
-class _FadingLabelState extends State<FadingActionLabel>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 4),
-  )..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return FadeTransition(
-      opacity: Tween<double>(
-        begin: 1,
-        end: 0.35,
-      ).animate(CurvedAnimation(parent: _c, curve: const Interval(0.5, 1))),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.background.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          widget.text,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: theme.colorScheme.foreground,
-          ),
-        ),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: fg),
       ),
     );
   }
@@ -953,7 +917,7 @@ class _TimeBankLeftState extends ConsumerState<_TimeBankLeft>
           style: TextStyle(
             fontSize: widget.compact ? 10 : 11,
             color: color,
-            fontFamily: 'GeistMono',
+            fontFamily: monoFont,
             fontWeight: active ? FontWeight.w700 : FontWeight.w400,
           ),
         ),

@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../../app/l10n.dart';
+import '../../../app/theme.dart';
 import '../../../core/account.dart';
 import '../../../core/friends.dart';
 import '../../../core/providers.dart';
@@ -100,7 +101,7 @@ class _InviteDialog extends ConsumerWidget {
                       link,
                       key: const Key('invite-link'),
                       style: const TextStyle(
-                        fontFamily: 'GeistMono',
+                        fontFamily: monoFont,
                         fontSize: 12,
                       ),
                     ),

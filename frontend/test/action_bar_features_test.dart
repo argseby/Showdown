@@ -102,8 +102,11 @@ void main() {
     );
     final (_, acted2) = await pump(tester, selected);
     expect(
-      tester.widget(find.byKey(const Key('pre-call-any'))),
-      isA<PrimaryButton>(),
+      find.descendant(
+        of: find.byKey(const Key('pre-call-any')),
+        matching: find.byIcon(LucideIcons.squareCheck),
+      ),
+      findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('pre-call-any')));
     expect(acted2, ['pre:none']);

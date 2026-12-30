@@ -6,6 +6,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../../app/l10n.dart';
 import '../../../app/preferences.dart';
+import '../../../app/theme.dart';
 import '../../../core/formatting.dart';
 import '../../../core/strength.dart';
 import '../../../protocol/protocol.dart';
@@ -46,10 +47,10 @@ class ActionCallbacks {
   final VoidCallback? rabbitHunt;
 }
 
-/// The player's controls. The bottom row is always the three colour-coded
-/// action buttons, Fold (red), Check (green) or Call (blue) and Bet/Raise
-/// (yellow), as equal-width buttons that are disabled off turn; Raise
-/// unfolds the presets and the amount right above them. The pre-actions,
+/// The player's controls. The bottom row is always the three action buttons,
+/// Fold, Check or Call and Bet/Raise, equally wide, equally neutral and
+/// disabled off turn; Raise unfolds the presets and the amount right above
+/// them and turns green, being the button that sends it. The pre-actions,
 /// straddle, rebuy and sit out share the top row; the result controls
 /// (run it twice, show cards, rabbit hunt) take a row in between while the
 /// hand is over for the viewer.
@@ -590,13 +591,10 @@ class ActionBarState extends State<ActionBar> {
     Widget toggle(String kind, String label, Key key, ShortcutAction action) {
       final on = you.preAction == kind;
       void cb() => widget.callbacks.preAction!(on ? 'none' : kind);
-      final icon = Icon(
-        on ? LucideIcons.squareCheck : LucideIcons.square,
-        size: 14,
-      );
+      final icon = _toggleIcon(context, on);
       final content = _withHint(label, action);
       return on
-          ? PrimaryButton(
+          ? SecondaryButton(
               key: key,
               size: ButtonSize.small,
               onPressed: enabled ? cb : null,
@@ -698,19 +696,24 @@ class ActionBarState extends State<ActionBar> {
     ],
   );
 
+  /// The box of a toggle in the top row; the tick is what is green, the
+  /// button itself stays as calm as the others.
+  Widget _toggleIcon(BuildContext context, bool on) => Icon(
+    on ? LucideIcons.squareCheck : LucideIcons.square,
+    size: 14,
+    color: on ? Theme.of(context).colorScheme.primary : null,
+  );
+
   Widget _straddleToggle(BuildContext context, You you) {
     final l10n = context.l10n;
     final on = you.straddle ?? false;
     return Tooltip(
       tooltip: TooltipContainer(child: Text(l10n.straddleHint)).call,
-      child: (on ? PrimaryButton.new : OutlineButton.new)(
+      child: (on ? SecondaryButton.new : OutlineButton.new)(
         key: const Key('straddle-toggle'),
         size: ButtonSize.small,
         onPressed: () => widget.callbacks.straddle!(!on),
-        leading: Icon(
-          on ? LucideIcons.squareCheck : LucideIcons.square,
-          size: 14,
-        ),
+        leading: _toggleIcon(context, on),
         child: Text(l10n.straddleToggle),
       ),
     );
@@ -738,7 +741,7 @@ class ActionBarState extends State<ActionBar> {
   );
 
   /// The viewer's turn: presets and amount (when raising) above the three
-  /// colour-coded action buttons.
+  /// action buttons.
   /// The action row: live on the viewer's turn (after [armDelay]), shown
   /// disabled otherwise so the layout never jumps.
   Widget _turnRows(BuildContext context, ActionBarModel? m) {
@@ -757,7 +760,6 @@ class ActionBarState extends State<ActionBar> {
               hint: shortcutLabel(ShortcutAction.fold),
               pad: padLabel(ShortcutAction.fold),
               enabled: false,
-              color: ActionColors.fold,
               onPressed: () {},
             ),
           ),
@@ -769,7 +771,6 @@ class ActionBarState extends State<ActionBar> {
               hint: shortcutLabel(ShortcutAction.checkCall),
               pad: padLabel(ShortcutAction.checkCall),
               enabled: false,
-              color: ActionColors.check,
               onPressed: () {},
             ),
           ),
@@ -781,7 +782,6 @@ class ActionBarState extends State<ActionBar> {
               hint: shortcutLabel(ShortcutAction.openRaise),
               pad: padLabel(ShortcutAction.openRaise),
               enabled: false,
-              color: ActionColors.raise,
               onPressed: () {},
             ),
           ),
@@ -789,6 +789,7 @@ class ActionBarState extends State<ActionBar> {
       );
     }
     final raiseLabel = m.isOpeningBet ? l10n.bet : l10n.raise;
+    final compact = isCompactActionBar(context);
     final rows = <Widget>[];
     if (_raiseOpen && m.canRaise) {
       rows.add(
@@ -824,40 +825,44 @@ class ActionBarState extends State<ActionBar> {
           },
           onPreset: preset,
           onConfirm: confirm,
+          onCancel: cancel,
         ),
       );
-      rows.add(const Gap(6));
+      rows.add(const Gap(8));
     }
+    // The slots stay put on a wide bar. A phone hands the width to the two
+    // amounts while raising: "Mitgehen 1.200" and "Erhöhen auf 10.000".
+    final slots = _raiseOpen && compact ? (4, 6, 7) : (1, 1, 1);
     final callLabel = m.canCall ? l10n.call(_fmt(m.callAmount)) : l10n.check;
     rows.add(
       Row(
         children: [
           Expanded(
+            flex: slots.$1,
             child: _ActionButton(
               key: const Key('action-fold'),
               label: l10n.fold,
               hint: shortcutLabel(ShortcutAction.fold),
               pad: padLabel(ShortcutAction.fold),
               enabled: m.canFold && armed,
-              color: ActionColors.fold,
               onPressed: fold,
             ),
           ),
           const Gap(6),
           Expanded(
+            flex: slots.$2,
             child: _ActionButton(
               key: const Key('action-check-call'),
               label: callLabel,
               hint: shortcutLabel(ShortcutAction.checkCall),
               pad: padLabel(ShortcutAction.checkCall),
               enabled: (m.canCheck || m.canCall) && armed,
-              color: m.canCall ? ActionColors.call : ActionColors.check,
               onPressed: checkOrCall,
             ),
           ),
           const Gap(6),
           Expanded(
-            flex: _raiseOpen ? 2 : 1,
+            flex: slots.$3,
             child: _ActionButton(
               // A stack too short to bet or raise has nothing to choose:
               // the button is the all-in itself and acts on the press.
@@ -876,20 +881,10 @@ class ActionBarState extends State<ActionBar> {
                 _raiseOpen ? ShortcutAction.confirm : ShortcutAction.openRaise,
               ),
               enabled: (m.canRaise || m.canShoveOnly) && armed,
-              color: ActionColors.raise,
+              confirming: _raiseOpen,
               onPressed: () => _raiseOpen ? confirm() : openRaise(),
             ),
           ),
-          if (_raiseOpen) ...[
-            const Gap(6),
-            GhostButton(
-              key: const Key('raise-cancel'),
-              size: actionButtonSize,
-              density: ButtonDensity.icon,
-              onPressed: cancel,
-              child: const Icon(LucideIcons.x, size: 20),
-            ),
-          ],
         ],
       ),
     );
@@ -1267,9 +1262,9 @@ class _AdviceSection extends StatelessWidget {
     // One colour for the section, taken from the line itself: reading it
     // off the equity would put a red bar under a green "raise a lot".
     final colour = switch (advice.action) {
-      'fold' => ActionColors.fold,
+      'fold' => theme.colorScheme.destructive,
       'check' => theme.colorScheme.mutedForeground,
-      _ => ActionColors.check,
+      _ => theme.colorScheme.primary,
     };
     // The price is only the question when the choice is to pay it or not.
     final weighing =
@@ -1444,15 +1439,9 @@ class _ChanceBar extends StatelessWidget {
   }
 }
 
-class ActionColors {
-  const ActionColors._();
-  static const fold = Color(0xFFD64545);
-  static const check = Color(0xFF3AA655);
-  static const call = Color(0xFF3B82F6);
-  static const raise = Color(0xFFE6B422);
-}
-
-/// A compact, colour-coded action button that fills its slot.
+/// An action button that fills its slot. Fold, call and raise look alike, so
+/// the bar does not favour a choice; only the button that sends the amount
+/// just picked is [confirming] and filled.
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     super.key,
@@ -1461,7 +1450,7 @@ class _ActionButton extends StatelessWidget {
     this.pad,
     required this.enabled,
     required this.onPressed,
-    required this.color,
+    this.confirming = false,
   });
 
   final String label;
@@ -1469,36 +1458,24 @@ class _ActionButton extends StatelessWidget {
   final String? pad;
   final bool enabled;
   final VoidCallback onPressed;
-  final Color color;
+  final bool confirming;
 
   @override
   Widget build(BuildContext context) {
-    final fg = color == ActionColors.raise
-        ? const Color(0xFF2B2200)
-        : const Color(0xFFFFFFFF);
-    final compact = isCompactActionBar(context);
+    final style = confirming
+        ? const ButtonStyle.primary(size: actionButtonSize)
+        : const ButtonStyle.secondary(size: actionButtonSize);
     return Button(
-      style: const ButtonStyle.primary(size: actionButtonSize).copyWith(
-        decoration: (context, states, value) {
-          final base = value as BoxDecoration;
-          var c = color;
-          if (states.contains(WidgetState.disabled)) {
-            c = color.withValues(alpha: 0.35);
-          } else if (states.contains(WidgetState.pressed)) {
-            c = Color.lerp(color, const Color(0xFF000000), 0.25)!;
-          } else if (states.contains(WidgetState.hovered)) {
-            c = Color.lerp(color, const Color(0xFFFFFFFF), 0.12)!;
-          }
-          return base.copyWith(color: c);
-        },
-        textStyle: (context, states, value) => value.copyWith(
-          color: states.contains(WidgetState.disabled)
-              ? fg.withValues(alpha: 0.7)
-              : fg,
-          fontWeight: FontWeight.w600,
-          fontSize: compact ? compactActionLabelSize : null,
-        ),
-      ),
+      style: isCompactActionBar(context)
+          ? style.copyWith(
+              textStyle: (context, states, value) =>
+                  value.copyWith(fontSize: compactActionLabelSize),
+              // The call amount must never be cut off.
+              padding: (context, states, value) => value
+                  .resolve(Directionality.of(context))
+                  .copyWith(left: 8, right: 8),
+            )
+          : style,
       onPressed: enabled ? onPressed : null,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1512,8 +1489,9 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-/// Presets as equal-width buttons plus the amount (slider, field, ± big
-/// blind), laid out like the action row so that nothing is easy to mispress.
+/// Picks the amount of a bet or raise: field, slider, ± one big blind and
+/// the presets. One line where there is room; on a narrow bar the presets
+/// take a row of their own, equally wide so that none is easy to mispress.
 class _RaisePanel extends StatelessWidget {
   const _RaisePanel({
     required this.model,
@@ -1527,6 +1505,7 @@ class _RaisePanel extends StatelessWidget {
     required this.onInput,
     required this.onPreset,
     required this.onConfirm,
+    required this.onCancel,
   });
 
   final ActionBarModel model;
@@ -1540,134 +1519,188 @@ class _RaisePanel extends StatelessWidget {
   final ValueChanged<String> onInput;
   final ValueChanged<int> onPreset;
   final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+
+  /// From this width on everything fits on one line.
+  static const _oneLineWidth = 1040.0;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final theme = Theme.of(context);
     final r = model.raise!;
-    final range = (r.max - r.min).toDouble();
-    final sliderValue = range <= 0
-        ? 0.0
-        : ((amount - r.min) / range).clamp(0.0, 1.0);
-    final presets = <(String, int?, String)>[
-      (l10n.presetMin, 0, shortcutLabel(ShortcutAction.preset1)),
-      (l10n.presetHalfPot, 1, shortcutLabel(ShortcutAction.preset2)),
-      (l10n.presetThreeQuarterPot, 2, shortcutLabel(ShortcutAction.preset3)),
-      (l10n.presetPot, 3, shortcutLabel(ShortcutAction.preset4)),
-      (l10n.presetAllIn, null, shortcutLabel(ShortcutAction.selectAllIn)),
-    ];
-    final bb = model.bigBlind;
     return Container(
       key: const Key('raise-control'),
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.only(top: 2, bottom: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.muted,
-        borderRadius: BorderRadius.circular(8),
+        border: Border(bottom: BorderSide(color: theme.colorScheme.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              for (final (i, (label, index, hint)) in presets.indexed) ...[
-                if (i > 0) const Gap(6),
-                Expanded(
-                  child: OutlineButton(
-                    key: index == null
-                        ? const Key('action-all-in')
-                        : Key('preset-$index'),
-                    size: ButtonSize.small,
-                    onPressed: () =>
-                        index == null ? onAmount(r.max) : onPreset(index),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(label, overflow: TextOverflow.ellipsis),
-                        ),
-                        KbdHint(
-                          hint,
-                          pad: index == null
-                              ? padLabel(ShortcutAction.selectAllIn)
-                              : null,
-                          leadingGap: 4,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const Gap(6),
-          Row(
-            children: [
-              OutlineButton(
-                key: const Key('amount-down'),
-                size: ButtonSize.small,
-                density: ButtonDensity.icon,
-                onPressed: bb > 0 ? () => onAmount(amount - bb) : null,
-                child: const Icon(LucideIcons.minus, size: 14),
-              ),
-              const Gap(6),
-              Expanded(
-                child: Slider(
-                  value: SliderValue.single(sliderValue),
-                  onChanged: range <= 0
-                      ? null
-                      : (v) {
-                          final raw = r.min + (v.value * range).round();
-                          final stepped = bb > 0 ? (raw ~/ bb) * bb : raw;
-                          onAmount(stepped < r.min ? r.min : stepped);
-                        },
-                ),
-              ),
-              const Gap(6),
-              OutlineButton(
-                key: const Key('amount-up'),
-                size: ButtonSize.small,
-                density: ButtonDensity.icon,
-                onPressed: bb > 0 ? () => onAmount(amount + bb) : null,
-                child: const Icon(LucideIcons.plus, size: 14),
-              ),
-              const Gap(8),
-              SizedBox(
-                width: 96,
-                child: TextField(
-                  key: const Key('raise-amount'),
-                  controller: controller,
-                  focusNode: focusNode,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    if (bbMode)
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
-                    else
-                      FilteringTextInputFormatter.digitsOnly,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = isCompactActionBar(context);
+              if (constraints.maxWidth >= _oneLineWidth) {
+                return Row(
+                  spacing: 6,
+                  children: [
+                    ..._amount(context, label: true),
+                    ..._presets(context),
+                    _cancel(context),
                   ],
-                  onChanged: onInput,
-                  onSubmitted: (_) => onConfirm(),
+                );
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Row(
+                    spacing: 6,
+                    children: [
+                      for (final p in _presets(context)) Expanded(child: p),
+                    ],
+                  ),
+                  Row(
+                    spacing: 6,
+                    children: [
+                      ..._amount(context, label: !compact),
+                      if (!compact) _cancel(context),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+          const Gap(4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  notice ?? context.l10n.amountRange(fmt(r.min), fmt(r.max)),
+                  key: const Key('raise-notice'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: notice != null
+                        ? AppColors.of(context).warning
+                        : theme.colorScheme.mutedForeground,
+                  ),
                 ),
               ),
-              if (bbMode) ...[const Gap(4), const Text('BB').muted().small()],
+              // On a phone the amount row has no room for it.
+              if (isCompactActionBar(context)) _cancel(context),
             ],
-          ),
-          const Gap(2),
-          Text(
-            notice ?? l10n.amountRange(fmt(r.min), fmt(r.max)),
-            key: const Key('raise-notice'),
-            style: TextStyle(
-              fontSize: 11,
-              color: notice != null
-                  ? theme.colorScheme.destructive
-                  : theme.colorScheme.mutedForeground,
-            ),
           ),
         ],
       ),
     );
   }
+
+  /// The amount as a number and on the slider, big blind steps either side.
+  List<Widget> _amount(BuildContext context, {required bool label}) {
+    final l10n = context.l10n;
+    final r = model.raise!;
+    final bb = model.bigBlind;
+    final range = (r.max - r.min).toDouble();
+    final position = range <= 0
+        ? 0.0
+        : ((amount - r.min) / range).clamp(0.0, 1.0);
+    return [
+      if (label)
+        Text(model.isOpeningBet ? l10n.bet : l10n.raiseToLabel).small(),
+      SizedBox(
+        width: 96,
+        child: TextField(
+          key: const Key('raise-amount'),
+          controller: controller,
+          focusNode: focusNode,
+          style: const TextStyle(fontFamily: monoFont),
+          textAlign: TextAlign.right,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            if (bbMode)
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))
+            else
+              FilteringTextInputFormatter.digitsOnly,
+          ],
+          onChanged: onInput,
+          onSubmitted: (_) => onConfirm(),
+        ),
+      ),
+      if (bbMode) const Text('BB').muted().small(),
+      OutlineButton(
+        key: const Key('amount-down'),
+        size: ButtonSize.small,
+        density: ButtonDensity.icon,
+        onPressed: bb > 0 ? () => onAmount(amount - bb) : null,
+        child: const Icon(LucideIcons.minus, size: 14),
+      ),
+      Expanded(
+        child: Slider(
+          value: SliderValue.single(position),
+          onChanged: range <= 0
+              ? null
+              : (v) {
+                  final raw = r.min + (v.value * range).round();
+                  final stepped = bb > 0 ? (raw ~/ bb) * bb : raw;
+                  onAmount(stepped < r.min ? r.min : stepped);
+                },
+        ),
+      ),
+      OutlineButton(
+        key: const Key('amount-up'),
+        size: ButtonSize.small,
+        density: ButtonDensity.icon,
+        onPressed: bb > 0 ? () => onAmount(amount + bb) : null,
+        child: const Icon(LucideIcons.plus, size: 14),
+      ),
+    ];
+  }
+
+  List<Widget> _presets(BuildContext context) {
+    final l10n = context.l10n;
+    final presets = <(String, int?, ShortcutAction)>[
+      (l10n.presetMin, 0, ShortcutAction.preset1),
+      (l10n.presetHalfPot, 1, ShortcutAction.preset2),
+      (l10n.presetThreeQuarterPot, 2, ShortcutAction.preset3),
+      (l10n.presetPot, 3, ShortcutAction.preset4),
+      (l10n.presetAllIn, null, ShortcutAction.selectAllIn),
+    ];
+    return [
+      for (final (label, index, action) in presets)
+        OutlineButton(
+          key: index == null
+              ? const Key('action-all-in')
+              : Key('preset-$index'),
+          size: ButtonSize.small,
+          onPressed: () =>
+              index == null ? onAmount(model.raise!.max) : onPreset(index),
+          child: _hinted(
+            label,
+            action,
+            pad: index == null ? padLabel(action) : null,
+          ),
+        ),
+    ];
+  }
+
+  Widget _cancel(BuildContext context) => GhostButton(
+    key: const Key('raise-cancel'),
+    size: ButtonSize.small,
+    onPressed: onCancel,
+    child: _hinted(
+      context.l10n.cancel,
+      ShortcutAction.cancel,
+      pad: padLabel(ShortcutAction.cancel),
+    ),
+  );
+
+  Widget _hinted(String label, ShortcutAction action, {String? pad}) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+      KbdHint(shortcutLabel(action), pad: pad, leadingGap: 4),
+    ],
+  );
 }

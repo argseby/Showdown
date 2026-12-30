@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
+import '../../app/theme.dart';
 import '../../core/account.dart';
 import '../../core/formatting.dart';
 import '../../core/friends.dart';
@@ -111,7 +112,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
             ),
             child: SelectableText(
               code,
-              style: const TextStyle(fontFamily: 'GeistMono', fontSize: 15),
+              style: const TextStyle(fontFamily: monoFont, fontSize: 15),
               textAlign: TextAlign.center,
             ),
           ),

@@ -4,6 +4,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../features/account/revoked_return_scope.dart';
 import '../features/friends/notifications_overlay.dart';
+import 'component_themes.dart';
 import 'l10n.dart';
 import 'router.dart';
 import 'scroll_behavior.dart';
@@ -30,9 +31,11 @@ class ShowdownApp extends ConsumerWidget {
       //
       // Friend requests and invitations are about the person, so they
       // ride above whatever page they happen to be on.
-      builder: (context, child) => DrawerOverlay(
-        child: RevokedReturnScope(
-          child: NotificationsScope(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppComponentThemes(
+        child: DrawerOverlay(
+          child: RevokedReturnScope(
+            child: NotificationsScope(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
       onGenerateTitle: (context) => context.l10n.appTitle,

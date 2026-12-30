@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../app/preferences.dart';
+import '../app/theme.dart';
 import '../core/gamepad/gamepad.dart';
 import '../features/table/shortcuts.dart';
 
@@ -53,20 +54,24 @@ class KbdHint extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final radius = BorderRadius.circular(round ? 999 : 4);
+    // The cap takes the colour of the text it sits next to, so it reads on a
+    // filled button as well as on a neutral one.
+    final ink =
+        DefaultTextStyle.of(context).style.color ??
+        theme.colorScheme.foreground;
     final cap = Container(
       padding: EdgeInsets.symmetric(horizontal: round ? 6 : 5, vertical: 1),
       decoration: BoxDecoration(
-        color: theme.colorScheme.muted,
         borderRadius: radius,
-        border: Border.all(color: theme.colorScheme.border),
+        border: Border.all(color: ink.withValues(alpha: 0.25)),
       ),
       child: Text(
         text,
         style: TextStyle(
           fontSize: 11,
-          fontFamily: 'GeistMono',
+          fontFamily: monoFont,
           fontWeight: round ? FontWeight.w700 : null,
-          color: theme.colorScheme.mutedForeground,
+          color: ink.withValues(alpha: 0.75),
         ),
       ),
     );

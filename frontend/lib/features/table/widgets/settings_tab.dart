@@ -121,7 +121,7 @@ class TableSettingsTab extends ConsumerWidget {
     );
     Widget section(String title) => Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 4),
-      child: Text(title.toUpperCase()).muted().xSmall().semiBold(),
+      child: Text(title).muted().small().medium(),
     );
     Widget toggle(
       IconData icon,

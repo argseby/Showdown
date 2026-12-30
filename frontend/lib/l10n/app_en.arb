@@ -593,6 +593,7 @@
       }
     }
   },
+  "raiseToLabel": "Raise to",
   "raiseTo": "Raise to {amount}",
   "@raiseTo": {
     "placeholders": {
@@ -614,7 +615,7 @@
   "presetThreeQuarterPot": "3/4 Pot",
   "presetPot": "Pot",
   "presetAllIn": "All-in",
-  "amountRange": "Allowed: {min} - {max}",
+  "amountRange": "Between {min} and {max}",
   "@amountRange": {
     "placeholders": {
       "min": {
@@ -656,7 +657,6 @@
   "badgeAllIn": "All-in",
   "badgeBusted": "Busted",
   "badgeWaiting": "Next hand",
-  "badgeFolded": "Folded",
   "badgeNoAudio": "No audio",
   "networkCheckTitle": "Network",
   "networkCheckAgain": "Check",

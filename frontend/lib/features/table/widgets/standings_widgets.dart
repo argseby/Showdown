@@ -537,7 +537,7 @@ Future<void> showPlayerStandings(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: h.net > 0
-                                ? Colors.green
+                                ? theme.colorScheme.primary
                                 : h.net < 0
                                 ? theme.colorScheme.destructive
                                 : theme.colorScheme.mutedForeground,

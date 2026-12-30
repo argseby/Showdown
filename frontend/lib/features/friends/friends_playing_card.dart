@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
+import '../../app/theme.dart';
 import '../../core/account.dart';
 import '../../core/friends.dart';
 import '../../core/providers.dart';
@@ -113,7 +114,7 @@ class _TableRow extends StatelessWidget {
                   Text(
                     '${table.smallBlind}/${table.bigBlind}',
                     style: TextStyle(
-                      fontFamily: 'GeistMono',
+                      fontFamily: monoFont,
                       fontSize: 11,
                       color: theme.colorScheme.mutedForeground,
                     ),

@@ -5,6 +5,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../../app/l10n.dart';
 import '../../../app/preferences.dart';
+import '../../../app/theme.dart';
 import '../../../core/formatting.dart';
 import '../../../core/voice/voice_engine.dart';
 import '../../../protocol/protocol.dart';
@@ -16,6 +17,8 @@ import '../../../shared/playing_card.dart';
 import '../../../shared/pot_colors.dart';
 import '../drawing.dart';
 import '../table_session.dart';
+import 'phone_layout.dart';
+import 'seat_pill.dart';
 import 'seat_widget.dart';
 
 /// The oval table with seats around it, the viewer rotated to the bottom.
@@ -150,7 +153,6 @@ class TableView extends ConsumerWidget {
       snap,
     );
     final spotCards = spot?.cards.toSet() ?? const <String>{};
-    final locale = Localizations.localeOf(context).toString();
     // Winner visuals take the colour of the pot being presented: gold for
     // the main pot, silver for the first side pot, bronze after that.
     final winnerColor = potColor(session.winnerPotIndex ?? 0);
@@ -269,6 +271,15 @@ class TableView extends ConsumerWidget {
             : free != null && index == players.length
             ? index - 0.5
             : index;
+        // A narrow table has its own layout, where every seat's chips and
+        // last action are part of the seat instead of lying on the felt.
+        final phone = size.width < 700 || size.height < PhoneLayout.rowBelow
+            ? PhoneLayout.of(
+                size: size,
+                count: slots.length,
+                seatHeight: SeatWidget.compactHeight(scale),
+              )
+            : null;
         // Every slot's box at its clamped place, and the part of it the
         // content really occupies.
         final boxes = <int, Rect>{};
@@ -276,6 +287,10 @@ class TableView extends ConsumerWidget {
         final occupied = <Rect>[];
         for (final (i, sv) in slots.indexed) {
           final seat = sv.seat;
+          if (phone != null) {
+            boxes[seat] = phone.seats[i];
+            continue;
+          }
           final point = seatPoint(slotPosition(i), ring, oval);
           final box = Rect.fromLTWH(
             (point.dx - seatW / 2).clamp(0.0, size.width - seatW),
@@ -309,12 +324,21 @@ class TableView extends ConsumerWidget {
         // The felt is the largest stadium inside the ring that stays clear
         // of every seat's content by a margin, so no card ever touches its
         // line.
-        final felt = feltRect(
-          oval: oval,
-          boxes: occupied,
-          seatW: seatW,
-          seatH: seatH,
-          compact: compact,
+        final felt =
+            phone?.felt ??
+            feltRect(
+              oval: oval,
+              boxes: occupied,
+              seatW: seatW,
+              seatH: seatH,
+              compact: compact,
+            );
+        // The board and the pots: no pill may lie on them.
+        final boardW = (compact ? 162.0 : 246.0) * scale;
+        final keepOut = Rect.fromCenter(
+          center: felt.center,
+          width: boardW + 24,
+          height: (compact ? 42.0 : 64.0) * scale + (compact ? 36 : 42),
         );
         final children = <Widget>[
           Positioned(
@@ -325,8 +349,8 @@ class TableView extends ConsumerWidget {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(1000),
-                // A soft radial gradient and an inner rim give the felt
-                // some depth; a flat card colour read as an outline only.
+                // A soft radial gradient gives the felt some depth; a flat
+                // card colour read as an outline only.
                 gradient: RadialGradient(
                   radius: 0.9,
                   colors: [
@@ -338,14 +362,7 @@ class TableView extends ConsumerWidget {
                     theme.colorScheme.card,
                   ],
                 ),
-                border: Border.all(color: theme.colorScheme.border, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.colorScheme.foreground.withValues(alpha: 0.06),
-                    blurRadius: 24,
-                    spreadRadius: -4,
-                  ),
-                ],
+                border: Border.all(color: theme.colorScheme.input),
               ),
             ),
           ),
@@ -354,7 +371,8 @@ class TableView extends ConsumerWidget {
             top: felt.top,
             width: felt.width,
             height: felt.height,
-            child: Center(
+            child: _FeltCentre(
+              maxWidth: math.max(felt.width - 16, boardW),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -444,200 +462,143 @@ class TableView extends ConsumerWidget {
             ),
           ),
         ];
+        final pills = <int, Widget>{};
         for (final sv in slots) {
           final box = boxes[sv.seat]!;
+          final player = sv.player;
+          final inHand = hand != null && (player?.inHand ?? false);
+          final isTurn = hand?.toActSeat == sv.seat && hand?.phase == 'betting';
+          final role = hand == null || player == null
+              ? null
+              : hand.buttonSeat == sv.seat
+              ? SeatRole.dealer
+              : hand.sbSeat == sv.seat
+              ? SeatRole.smallBlind
+              : hand.bbSeat == sv.seat
+              ? SeatRole.bigBlind
+              : null;
+          final pill = SeatPill(
+            key: ValueKey('seat-action-${sv.seat}'),
+            seat: sv.seat,
+            role: phone == null ? role : null,
+            action: inHand && !isTurn ? player?.lastAction : null,
+            bet: inHand ? player?.betThisStreet ?? 0 : 0,
+            street: hand?.street,
+            bigBlind: bigBlind,
+            chipDisplay: chipDisplay,
+            stacks: stacks,
+            compact: compact,
+          );
+          final seat = SeatWidget(
+            seat: sv.seat,
+            player: sv.player,
+            hand: hand,
+            isViewer: session.isPlayer && sv.seat == session.mySeat,
+            turnTimeMs: snap.table.settings.turnTime * 1000,
+            best: session.winners.contains(sv.seat)
+                ? bestOf(sv.seat)
+                : spot != null && spot.seat == sv.seat
+                ? spot.cards
+                : liveHighlight && sv.seat == mySeat
+                ? liveBest.toList()
+                : null,
+            bestColor: liveHighlight && sv.seat == mySeat ? handRing : null,
+            wonAmount: session.winnerAmounts[sv.seat],
+            timeBankSeconds: snap.table.settings.timeBankSeconds,
+            handNumber: snap.table.handNumber,
+            bigBlind: bigBlind,
+            chipDisplay: chipDisplay,
+            winner: session.winners.contains(sv.seat),
+            winnerColor: winnerColor,
+            compact: compact,
+            scale: scale,
+            role: phone == null ? null : role,
+            pill: phone == null ? null : pill,
+            // A quick phrase or a fresh chat line next to the avatar.
+            phrase: session.phrases[sv.seat]?.phrase != null
+                ? phraseLabel(l10n, session.phrases[sv.seat]!.phrase!)
+                : session.chatBubbles[sv.seat],
+            sticker: session.phrases[sv.seat]?.sticker,
+            onPlayerTap: sv.player == null
+                ? null
+                : sv.player!.id == session.identity?.playerId
+                ? onSelfTap
+                : onPlayerTap != null
+                ? () => onPlayerTap!(sv.player!)
+                : null,
+            pendingForViewer: snap.you.pendingSeat == sv.seat,
+            speaking:
+                sv.player != null &&
+                (speaking.contains(sv.player!.id) ||
+                    (sv.seat == session.mySeat && speaking.contains('me'))),
+            onSayTap: sv.seat == session.mySeat && session.isPlayer
+                ? onSayTap
+                : null,
+            equity: sv.player?.equity,
+            timeBankActive:
+                (hand?.timeBankActive ?? false) && hand?.toActSeat == sv.seat,
+            videoViewType: sv.player == null
+                ? null
+                : sv.seat == session.mySeat && session.isPlayer
+                ? videoViews[VoiceEngine.self]
+                : videoViews[sv.player!.id],
+            voiceLinkDown:
+                sv.player != null && voiceFailed.contains(sv.player!.id),
+            onTakeSeat:
+                sv.player == null &&
+                    onTakeSeat != null &&
+                    session.isPlayer &&
+                    snap.you.canChangeSeat &&
+                    snap.you.pendingSeat == null
+                ? () => onTakeSeat!(sv.seat)
+                : null,
+            onAddBot: sv.player == null && onAddBot != null
+                ? () => onAddBot!(sv.seat)
+                : null,
+          );
           children.add(
             Positioned(
               left: box.left,
               top: box.top,
-              width: seatW,
-              height: seatH,
-              child: Align(
-                alignment: lowerHalf[sv.seat] ?? false
-                    ? Alignment.bottomCenter
-                    : Alignment.topCenter,
-                child: SeatWidget(
-                  seat: sv.seat,
-                  player: sv.player,
-                  hand: hand,
-                  isViewer: session.isPlayer && sv.seat == session.mySeat,
-                  turnTimeMs: snap.table.settings.turnTime * 1000,
-                  best: session.winners.contains(sv.seat)
-                      ? bestOf(sv.seat)
-                      : spot != null && spot.seat == sv.seat
-                      ? spot.cards
-                      : liveHighlight && sv.seat == mySeat
-                      ? liveBest.toList()
-                      : null,
-                  bestColor: liveHighlight && sv.seat == mySeat
-                      ? handRing
-                      : null,
-                  wonAmount: session.winnerAmounts[sv.seat],
-                  timeBankSeconds: snap.table.settings.timeBankSeconds,
-                  handNumber: snap.table.handNumber,
-                  bigBlind: bigBlind,
-                  chipDisplay: chipDisplay,
-                  winner: session.winners.contains(sv.seat),
-                  winnerColor: winnerColor,
-                  compact: compact,
-                  scale: scale,
-                  // A quick phrase or a fresh chat line next to the avatar.
-                  phrase: session.phrases[sv.seat]?.phrase != null
-                      ? phraseLabel(l10n, session.phrases[sv.seat]!.phrase!)
-                      : session.chatBubbles[sv.seat],
-                  sticker: session.phrases[sv.seat]?.sticker,
-                  onPlayerTap: sv.player == null
-                      ? null
-                      : sv.player!.id == session.identity?.playerId
-                      ? onSelfTap
-                      : onPlayerTap != null
-                      ? () => onPlayerTap!(sv.player!)
-                      : null,
-                  pendingForViewer: snap.you.pendingSeat == sv.seat,
-                  speaking:
-                      sv.player != null &&
-                      (speaking.contains(sv.player!.id) ||
-                          (sv.seat == session.mySeat &&
-                              speaking.contains('me'))),
-                  onSayTap: sv.seat == session.mySeat && session.isPlayer
-                      ? onSayTap
-                      : null,
-                  equity: sv.player?.equity,
-                  timeBankActive:
-                      (hand?.timeBankActive ?? false) &&
-                      hand?.toActSeat == sv.seat,
-                  videoViewType: sv.player == null
-                      ? null
-                      : sv.seat == session.mySeat && session.isPlayer
-                      ? videoViews[VoiceEngine.self]
-                      : videoViews[sv.player!.id],
-                  voiceLinkDown:
-                      sv.player != null && voiceFailed.contains(sv.player!.id),
-                  onTakeSeat:
-                      sv.player == null &&
-                          onTakeSeat != null &&
-                          session.isPlayer &&
-                          snap.you.canChangeSeat &&
-                          snap.you.pendingSeat == null
-                      ? () => onTakeSeat!(sv.seat)
-                      : null,
-                  onAddBot: sv.player == null && onAddBot != null
-                      ? () => onAddBot!(sv.seat)
-                      : null,
-                ),
-              ),
+              width: box.width,
+              height: box.height,
+              // Narrow: all seats shrink alike, so their text stays one size.
+              child: phone != null
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: SeatWidget.compactHeight(scale),
+                        ),
+                        child: seat,
+                      ),
+                    )
+                  : Align(
+                      alignment: lowerHalf[sv.seat] ?? false
+                          ? Alignment.bottomCenter
+                          : Alignment.topCenter,
+                      child: seat,
+                    ),
             ),
           );
-          final player = sv.player;
-          final bet = player?.betThisStreet ?? 0;
-          final inHand = hand != null && (player?.inHand ?? false);
-          final showBet = inHand && bet > 0;
-          final isTurn = hand?.toActSeat == sv.seat && hand?.phase == 'betting';
-          final lastAction = inHand && !isTurn ? player?.lastAction : null;
-          // The bet chips and the last action ("Check", "Raise to 300")
-          // straddle the felt's edge on the straight line from the seat to
-          // the middle of the table: the same spot for every seat, out of
-          // the middle where the board and the pots are, and off the seat's
-          // cards thanks to the slack kept on the felt side.
-          final betPoint = actionPoint(felt, box.center);
-          // The dealer button and the blind markers (D white, SB yellow,
-          // BB red) are part of the seat's pill, left of its label and
-          // chips, so they are always aligned with that seat's entries.
-          final role = hand == null || player == null
-              ? null
-              : hand.buttonSeat == sv.seat
-              ? _SeatRole.dealer
-              : hand.sbSeat == sv.seat
-              ? _SeatRole.smallBlind
-              : hand.bbSeat == sv.seat
-              ? _SeatRole.bigBlind
-              : null;
-          final entries = Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (lastAction != null)
-                FadingActionLabel(
-                  key: ValueKey(
-                    'action-${sv.seat}-${lastAction.kind}-${lastAction.amount}-${hand?.street}',
-                  ),
-                  text: actionLabel(
-                    l10n,
-                    lastAction,
-                    chipDisplay: chipDisplay,
-                    bigBlind: bigBlind,
-                    locale: locale,
-                  ),
-                ),
-              // Bets fade out when the street ends and the chips move
-              // to the pot.
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: !showBet
-                    ? const SizedBox.shrink()
-                    : Container(
-                        key: ValueKey('bet-${sv.seat}-$bet'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.background.withValues(
-                            alpha: 0.85,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (stacks)
-                              ChipStackView(
-                                key: ValueKey('bet-stack-${sv.seat}'),
-                                amount: bet,
-                                bigBlind: bigBlind,
-                                chipWidth: compact ? 11 : 14,
-                              )
-                            else
-                              ChipIcon(size: 12, color: chipAmountColor(bet)),
-                            const Gap(5),
-                            Text(
-                              formatAmount(
-                                bet,
-                                mode: chipDisplay,
-                                bigBlind: bigBlind,
-                                locale: locale,
-                              ),
-                              style: TextStyle(
-                                fontSize: compact ? 11 : 12,
-                                fontFamily: 'GeistMono',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
-            ],
-          );
+          if (phone == null) pills[sv.seat] = pill;
+        }
+        if (pills.isNotEmpty) {
           children.add(
-            Positioned(
-              key: ValueKey('seat-action-${sv.seat}'),
-              left: betPoint.dx - 80,
-              top: betPoint.dy - 20,
-              width: 160,
-              height: 40,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
+            Positioned.fill(
+              child: CustomMultiChildLayout(
+                delegate: PillsLayout(
+                  felt: felt,
+                  seats: {
+                    for (final seat in pills.keys) seat: boxes[seat]!.center,
+                  },
+                  occupied: occupied,
+                  keepOut: keepOut,
+                ),
                 children: [
-                  if (role != null) ...[
-                    _RoleMarker(
-                      key: ValueKey('marker-${sv.seat}'),
-                      role: role,
-                      compact: compact,
-                    ),
-                    const Gap(5),
-                  ],
-                  entries,
+                  for (final MapEntry(key: seat, value: pill) in pills.entries)
+                    LayoutId(id: seat, child: pill),
                 ],
               ),
             ),
@@ -747,26 +708,6 @@ Rect feltRect({
   return best.width < minWidth ? fallback : best;
 }
 
-/// Where a seat's bet chips and action label go: at the point of the
-/// felt's edge nearest to the seat (straight in front of it, whatever the
-/// width of the table), pulled in a little so the pill straddles the edge.
-Offset actionPoint(Rect felt, Offset seat) {
-  final c = felt.center;
-  final h = felt.height / 2;
-  final half = math.max(0.0, felt.width / 2 - h);
-  // The felt is a stadium: the nearest edge point lies on the ray from the
-  // nearest point of its centre segment to the seat.
-  final anchor = Offset((seat.dx - c.dx).clamp(-half, half) + c.dx, c.dy);
-  final toSeat = seat - anchor;
-  final dist = toSeat.distance;
-  if (dist == 0) return anchor;
-  final dir = toSeat / dist;
-  // The pill straddles the edge: a little more than half of it lies on
-  // the felt (it is wider than tall, so the pull-in follows the direction).
-  final inset = dir.dx.abs() * 30 + dir.dy.abs() * 10;
-  return anchor + dir * math.max(0.0, math.min(h, dist) - inset);
-}
-
 /// The spotlight as it should be drawn now: the reveal event names the hand
 /// as it was when the cards were turned over, but during a run-out the
 /// board keeps growing, so the snapshot's description and best five of the
@@ -848,6 +789,27 @@ class _FeltHandLine extends StatelessWidget {
   }
 }
 
+/// The board and pots in the middle of the felt, scaled down as a whole when
+/// the felt is smaller than they are.
+class _FeltCentre extends StatelessWidget {
+  const _FeltCentre({required this.maxWidth, required this.child});
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(4),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    ),
+  );
+}
+
 class _Board extends StatelessWidget {
   const _Board({
     super.key,
@@ -913,15 +875,12 @@ class _Board extends StatelessWidget {
                       fourColor: fourColor,
                     ),
                   )
-                : Container(
-                    width: w,
-                    height: w * 1.4,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(w * 0.12),
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.border,
-                      ),
-                    ),
+                : DashedContainer(
+                    strokeWidth: 4,
+                    gap: 3,
+                    color: Theme.of(context).colorScheme.input,
+                    borderRadius: BorderRadius.circular(w * 0.12),
+                    child: SizedBox(width: w, height: w * 1.4),
                   ),
           ),
       ],
@@ -963,58 +922,6 @@ class _DealCardState extends State<_DealCard>
           end: Offset.zero,
         ).animate(curve),
         child: widget.child,
-      ),
-    );
-  }
-}
-
-enum _SeatRole { dealer, smallBlind, bigBlind }
-
-/// The dealer button (white) and the blind markers (SB yellow, BB red) on
-/// the felt.
-class _RoleMarker extends StatelessWidget {
-  const _RoleMarker({super.key, required this.role, required this.compact});
-  final _SeatRole role;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final (bg, fg, text) = switch (role) {
-      _SeatRole.dealer => (
-        const Color(0xFFF5F5F5),
-        const Color(0xFF111111),
-        l10n.badgeDealer,
-      ),
-      _SeatRole.smallBlind => (
-        const Color(0xFFFFC107),
-        const Color(0xFF3A2A00),
-        l10n.badgeSmallBlind,
-      ),
-      _SeatRole.bigBlind => (
-        const Color(0xFFE53935),
-        const Color(0xFFFFFFFF),
-        l10n.badgeBigBlind,
-      ),
-    };
-    final size = compact ? 20.0 : 22.0;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: bg,
-        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 3)],
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: text.length > 1 ? 8 : 10,
-          fontWeight: FontWeight.w800,
-          color: fg,
-          height: 1,
-        ),
       ),
     );
   }
@@ -1067,11 +974,15 @@ class _Pots extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: activeIndex == i
                       ? potColor(i)
-                      : theme.colorScheme.muted,
-                  borderRadius: BorderRadius.circular(12),
-                  // Main pot gold, first side pot silver, the rest bronze.
+                      : theme.colorScheme.card.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(14),
+                  // Several pots are told apart by colour: main pot gold,
+                  // first side pot silver, the rest bronze. A single one
+                  // needs no frame until it is won.
                   border: Border.all(
-                    color: potColor(i).withValues(alpha: 0.8),
+                    color: pots.length > 1 || activeIndex == i
+                        ? potColor(i).withValues(alpha: 0.8)
+                        : theme.colorScheme.card.withValues(alpha: 0),
                     width: 1.5,
                   ),
                 ),
@@ -1081,7 +992,7 @@ class _Pots extends StatelessWidget {
                     Text(
                       '${i == 0 ? l10n.mainPot : l10n.sidePot(i)}: ',
                       style: TextStyle(
-                        fontSize: compact ? 11 : 12,
+                        fontSize: compact ? 12 : 13,
                         color: activeIndex == i
                             ? potInk
                             : theme.colorScheme.mutedForeground,
@@ -1100,7 +1011,7 @@ class _Pots extends StatelessWidget {
                         size: 12,
                         color: activeIndex == i ? potInk : potColor(i),
                       ),
-                    const Gap(4),
+                    const Gap(6),
                     Text(
                       formatAmount(
                         pots[i].amount,
@@ -1109,8 +1020,8 @@ class _Pots extends StatelessWidget {
                         locale: locale,
                       ),
                       style: TextStyle(
-                        fontSize: compact ? 11 : 12,
-                        fontFamily: 'GeistMono',
+                        fontSize: compact ? 14 : 17,
+                        fontFamily: monoFont,
                         fontWeight: FontWeight.w600,
                         color: activeIndex == i ? potInk : null,
                       ),

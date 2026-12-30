@@ -5,7 +5,7 @@ no external requests. Anyone on your instance creates a table, shares the link, 
 plays in the browser. Player profiles are optional and off by default; guests can
 always play.
 
-![A full table in Showdown: eight players, community cards and the pot](promo.png)
+![A full table in Showdown: nine players, the flop, bets on the table and the hand log](promo.png)
 
 **Features**
 

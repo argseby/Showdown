@@ -1,6 +1,7 @@
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
+import '../../app/theme.dart';
 import '../../core/account.dart';
 import '../../core/formatting.dart';
 import '../../shared/pot_colors.dart';
@@ -97,7 +98,7 @@ class NetHero extends StatelessWidget {
           signedChips(context, net),
           key: const Key('stats-net'),
           style: TextStyle(
-            fontFamily: 'GeistMono',
+            fontFamily: monoFont,
             fontSize: 30,
             fontWeight: FontWeight.w600,
             color: moneyColor(context, net),
@@ -178,7 +179,7 @@ class StatsRow extends StatelessWidget {
         const Gap(8),
         Text(
           value,
-          style: TextStyle(fontFamily: 'GeistMono', color: color),
+          style: TextStyle(fontFamily: monoFont, color: color),
         ),
       ],
     ),
@@ -213,7 +214,7 @@ class StatsMeter extends StatelessWidget {
             children: [
               Expanded(child: Text(label).muted().small()),
               const Gap(8),
-              Text(value, style: const TextStyle(fontFamily: 'GeistMono')),
+              Text(value, style: const TextStyle(fontFamily: monoFont)),
             ],
           ),
           const Gap(5),
@@ -290,7 +291,7 @@ class HandCard extends StatelessWidget {
                 ),
                 Text(
                   prettyCards(h.cards),
-                  style: const TextStyle(fontFamily: 'GeistMono', fontSize: 12),
+                  style: const TextStyle(fontFamily: monoFont, fontSize: 12),
                 ),
                 Text(
                   '${l10n.statsHandAt(h.tableName, '${h.handNumber}')} · '
@@ -307,7 +308,7 @@ class HandCard extends StatelessWidget {
               Text(
                 signedChips(context, h.net),
                 style: TextStyle(
-                  fontFamily: 'GeistMono',
+                  fontFamily: monoFont,
                   color: moneyColor(context, h.net),
                 ),
               ),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../app/l10n.dart';
+import '../../app/theme.dart';
 import '../../core/admin_api.dart';
 import '../../core/formatting.dart';
 import '../../core/rest_client.dart';
@@ -515,7 +516,7 @@ class _AdminPanelState extends ConsumerState<AdminPanel> {
                             formatClock(m.ts),
                             style: TextStyle(
                               fontSize: 11,
-                              fontFamily: 'GeistMono',
+                              fontFamily: monoFont,
                               color: theme.colorScheme.mutedForeground,
                             ),
                           ),

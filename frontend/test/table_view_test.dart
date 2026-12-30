@@ -5,6 +5,7 @@ import 'package:showdown/app/preferences.dart';
 import 'package:showdown/core/peer_prefs.dart';
 import 'package:showdown/core/ws_client.dart';
 import 'package:showdown/features/table/table_session.dart';
+import 'package:showdown/features/table/widgets/seat_pill.dart';
 import 'package:showdown/features/table/widgets/seat_widget.dart';
 import 'package:showdown/features/table/widgets/table_view.dart';
 import 'package:showdown/protocol/protocol.dart';
@@ -358,6 +359,8 @@ void main() {
   _handHighlightTests();
   _showdownTests();
   _markerTests();
+  _phoneTests();
+  _pillTests();
 }
 
 void _moreTests() {
@@ -657,6 +660,184 @@ void _showdownTests() {
     // The main pot is the one on display.
     final pot = tester.widget<Container>(find.byKey(const ValueKey('pot-0')));
     expect((pot.decoration as BoxDecoration).color, potGold);
+  });
+}
+
+void _phoneTests() {
+  /// Nine players, everyone with cards, a bet and the longest badges.
+  TableSessionState full({String status = 'active'}) {
+    final snap = fixtureSnapshot();
+    final bob = snap.seats.firstWhere((sv) => sv.seat == 4).player!;
+    return TableSessionState(
+      connection: const WsState(status: WsStatus.ready),
+      snapshot: snap.copyWith(
+        hand: snap.hand!.copyWith(buttonSeat: 3, toActSeat: 0),
+        seats: [
+          for (var i = 0; i < 9; i++)
+            i == 0
+                ? snap.seats.first
+                : SeatView(
+                    seat: i,
+                    player: bob.copyWith(
+                      id: 'p$i',
+                      name: 'Maximilian-Alexander',
+                      stack: 1234567,
+                      betThisStreet: 120000,
+                      status: status,
+                      allIn: true,
+                      connected: i.isEven,
+                      lastAction: const LastAction(
+                        kind: 'raise',
+                        amount: 120000,
+                      ),
+                    ),
+                  ),
+        ],
+      ),
+      identity: const YouIdentity(role: 'player', playerId: 'p1', seat: 0),
+    );
+  }
+
+  for (final size in const [Size(390, 515), Size(360, 380), Size(320, 420)]) {
+    testWidgets('nine players do not cover each other at $size', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: TableView(session: full()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      final seats = [
+        for (var i = 0; i < 9; i++)
+          tester.getRect(
+            find.byWidgetPredicate((w) => w is SeatWidget && w.seat == i),
+          ),
+      ];
+      final table = tester.getRect(find.byType(TableView));
+      final pot = tester.getRect(find.byKey(const ValueKey('pot-0')));
+      for (final (i, a) in seats.indexed) {
+        // Half a pixel for rounding in the scaled boxes.
+        expect(table.inflate(0.5).contains(a.topLeft), isTrue);
+        expect(table.inflate(0.5).contains(a.bottomRight), isTrue);
+        expect(a.overlaps(pot), isFalse, reason: 'seat $i, pot');
+        for (final b in seats.skip(i + 1)) {
+          expect(a.deflate(0.5).overlaps(b), isFalse, reason: 'seat $i');
+        }
+        // The bet belongs to the seat, so it cannot land on a neighbour.
+        if (i > 0) {
+          final pill = tester.getRect(find.byKey(ValueKey('pill-$i')));
+          expect(a.inflate(0.5).contains(pill.topLeft), isTrue);
+          expect(a.inflate(0.5).contains(pill.bottomRight), isTrue);
+        }
+      }
+      expect(find.byKey(const ValueKey('marker-3')), findsOneWidget);
+    });
+  }
+}
+
+void _pillTests() {
+  testWidgets('pills keep apart on a low, wide table', (tester) async {
+    tester.view.physicalSize = const Size(1440, 424);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    final snap = fixtureSnapshot();
+    final bob = snap.seats.firstWhere((sv) => sv.seat == 4).player!;
+    await tester.pumpWidget(
+      wrap(
+        TableView(
+          session: TableSessionState(
+            connection: const WsState(status: WsStatus.ready),
+            snapshot: snap.copyWith(
+              hand: snap.hand!.copyWith(toActSeat: null),
+              seats: [
+                for (var i = 0; i < 9; i++)
+                  SeatView(
+                    seat: i,
+                    player: bob.copyWith(
+                      id: 'p$i',
+                      betThisStreet: 12000,
+                      lastAction: const LastAction(
+                        kind: 'raise',
+                        amount: 12000,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final pills = [
+      for (var i = 0; i < 9; i++)
+        tester.getRect(find.byKey(ValueKey('pill-$i'))),
+    ];
+    final pot = tester.getRect(find.byKey(const ValueKey('pot-0')));
+    for (final (i, a) in pills.indexed) {
+      expect(a.overlaps(pot), isFalse, reason: 'pill $i on the pot');
+      for (final b in pills.skip(i + 1)) {
+        expect(a.overlaps(b), isFalse, reason: 'pill $i: $a $b');
+      }
+    }
+  });
+
+  testWidgets('a call settles into the chips in front, then goes', (
+    tester,
+  ) async {
+    Widget pill({LastAction? action, int bet = 0, String street = 'preflop'}) =>
+        wrap(
+          Center(
+            child: SeatPill(
+              seat: 1,
+              role: SeatRole.bigBlind,
+              action: action,
+              bet: bet,
+              street: street,
+              bigBlind: 100,
+              chipDisplay: ChipDisplay.coins,
+              stacks: false,
+              compact: false,
+            ),
+          ),
+        );
+    const call = LastAction(kind: 'call', amount: 200);
+    await tester.pumpWidget(pill(bet: 100));
+    expect(find.text('100'), findsOneWidget);
+    await tester.pumpWidget(pill(action: call, bet: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Call 200'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Call 200'), findsNothing);
+    expect(find.text('300'), findsOneWidget);
+    // The next street: nothing of the call is left, the marker stays.
+    await tester.pumpWidget(pill(action: call, street: 'flop'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('300'), findsNothing);
+    expect(find.text('Call 200'), findsNothing);
+    expect(find.byKey(const ValueKey('marker-1')), findsOneWidget);
+    // Coming back to the page mid-hand does not bring it back either.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(pill(action: call, street: 'flop'));
+    expect(find.text('Call 200'), findsNothing);
+    // A call that closes a street is still written out for a moment.
+    const last = LastAction(kind: 'call', amount: 400);
+    await tester.pumpWidget(pill(street: 'flop'));
+    await tester.pumpWidget(pill(action: last, street: 'turn'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Call 400'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Call 400'), findsNothing);
   });
 }
 

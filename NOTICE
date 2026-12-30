@@ -3,6 +3,13 @@ Third-party material bundled with Showdown
 - Noto Animated Emoji (frontend/assets/stickers): Google, Creative Commons
   Attribution 4.0 (CC BY 4.0), https://googlefonts.github.io/noto-emoji-animation/
   Unmodified Lottie exports, renamed by id.
+- Fonts (frontend/assets/fonts, website/fonts), each under the SIL Open Font
+  License 1.1, licence texts next to the files, unmodified as served by Google
+  Fonts:
+  - Inter: The Inter Project Authors, https://github.com/rsms/inter
+  - Manrope: The Manrope Project Authors, https://github.com/googlefonts/manrope
+  - Source Code Pro: Adobe Systems Incorporated, with Reserved Font Name
+    'Source', https://github.com/adobe-fonts/source-code-pro
 - Lucide icons (via shadcn_flutter): ISC License.
 - Other dependencies keep their own licences; see backend/go.mod and
   frontend/pubspec.yaml.

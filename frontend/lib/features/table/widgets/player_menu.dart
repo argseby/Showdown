@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../../app/l10n.dart';
+import '../../../app/theme.dart';
 import '../../../core/account.dart';
 import '../../../core/friends.dart';
 import '../../../core/peer_prefs.dart';
@@ -180,7 +181,7 @@ class _PlayerMenu extends ConsumerWidget {
                         textAlign: TextAlign.right,
                         style: const TextStyle(
                           fontSize: 12,
-                          fontFamily: 'GeistMono',
+                          fontFamily: monoFont,
                         ),
                       ),
                     ),

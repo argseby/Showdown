@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2096,6 +2093,12 @@ abstract class AppLocalizations {
   /// **'All-in {amount}'**
   String allInAmount(String amount);
 
+  /// No description provided for @raiseToLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise to'**
+  String get raiseToLabel;
+
   /// No description provided for @raiseTo.
   ///
   /// In en, this message translates to:
@@ -2141,7 +2144,7 @@ abstract class AppLocalizations {
   /// No description provided for @amountRange.
   ///
   /// In en, this message translates to:
-  /// **'Allowed: {min} - {max}'**
+  /// **'Between {min} and {max}'**
   String amountRange(String min, String max);
 
   /// No description provided for @amountClamped.
@@ -2245,12 +2248,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next hand'**
   String get badgeWaiting;
-
-  /// No description provided for @badgeFolded.
-  ///
-  /// In en, this message translates to:
-  /// **'Folded'**
-  String get badgeFolded;
 
   /// No description provided for @badgeNoAudio.
   ///
