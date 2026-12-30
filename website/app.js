@@ -3,6 +3,7 @@
 
   var root = document.documentElement;
   var themeToggle = document.getElementById('theme-toggle');
+  var previewLight = document.getElementById('preview-light');
   var systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   var storageKey = 'showdown-theme';
   var savedTheme;
@@ -16,6 +17,7 @@
   function syncTheme() {
     var theme = savedTheme || (systemTheme.matches ? 'dark' : 'light');
     root.dataset.theme = theme;
+    if (previewLight) previewLight.media = theme === 'light' ? 'all' : 'not all';
     themeToggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
   }
 

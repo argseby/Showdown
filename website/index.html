@@ -15,14 +15,14 @@
   <meta property="og:url" content="https://showdown.kiunke.dev/">
   <meta property="og:title" content="Showdown — Online poker with friends">
   <meta property="og:description" content="Create a private table for no-limit Texas Hold’em, share the invite, and play.">
-  <meta property="og:image" content="https://showdown.kiunke.dev/promo-light.png">
+  <meta property="og:image" content="https://showdown.kiunke.dev/promo-light.png?v=3">
   <meta property="og:image:width" content="2000">
-  <meta property="og:image:height" content="999">
+  <meta property="og:image:height" content="1000">
   <meta property="og:image:alt" content="A Showdown poker table in the browser">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Showdown — Online poker with friends">
   <meta name="twitter:description" content="Private no-limit Texas Hold’em in your browser. Play online or self-host with Docker.">
-  <meta name="twitter:image" content="https://showdown.kiunke.dev/promo-light.png">
+  <meta name="twitter:image" content="https://showdown.kiunke.dev/promo-light.png?v=3">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -32,15 +32,23 @@
     "description": "Private no-limit Texas Hold’em in your browser. Play online or self-host with Docker.",
     "applicationCategory": "GameApplication",
     "operatingSystem": "Web browser, Docker",
-    "image": "https://showdown.kiunke.dev/promo-light.png",
+    "image": "https://showdown.kiunke.dev/promo-light.png?v=3",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "sameAs": ["https://github.com/argseby/Showdown"]
   }
   </script>
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
+  <svg hidden aria-hidden="true">
+    <symbol id="spade" viewBox="0 0 24 24"><path d="M12 2C5 8 2 11 2 14.4 2 17 4 19 6.5 19c1.7 0 3.2-.9 4.2-2.2-.2 2-1 3.6-2.7 5.2h8c-1.7-1.6-2.5-3.2-2.7-5.2 1 1.3 2.5 2.2 4.2 2.2 2.5 0 4.5-2 4.5-4.6C22 11 19 8 12 2z"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21.5C5 15.3 2 11.8 2 8 2 5.200 4.200 3 6.900 3 9 3 11 4.300 12 6.300 13 4.300 15 3 17.100 3 19.800 3 22 5.200 22 8c0 3.800-3 7.300-10 13.500z"/></symbol>
+    <symbol id="club" viewBox="0 0 24 24"><path d="M12 2a4.600 4.600 0 0 0-4 6.900 4.600 4.600 0 1 0 2.800 7.300c-.2 2.200-1 4-2.800 5.800h8c-1.800-1.800-2.600-3.600-2.800-5.800A4.600 4.600 0 1 0 16 8.900 4.600 4.600 0 0 0 12 2z"/></symbol>
+    <symbol id="diamond" viewBox="0 0 24 24"><path d="M12 1.500 20.500 12 12 22.500 3.500 12z"/></symbol>
+  </svg>
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
@@ -52,28 +60,38 @@
       <nav aria-label="Main">
         <a href="#features">Features</a>
         <a href="#deploy">Self-host</a>
-        <a href="https://github.com/argseby/Showdown">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/argseby/Showdown">GitHub</a>
       </nav>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" hidden>
-        <span aria-hidden="true">◐</span>
       </button>
     </div>
   </header>
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-heading">
-      <div class="container hero-layout">
-        <div class="hero-copy">
-          <h1 id="hero-heading">Play poker <span>with friends.</span></h1>
-          <p>Start a private table for no-limit Texas Hold’em. Send your friends a link and play in your browser.</p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="https://play.showdown.kiunke.dev">Play now <span aria-hidden="true">↗</span></a>
-            <a class="button button-secondary" href="#deploy">Host your own</a>
+      <div class="container">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <h1 id="hero-heading">Play poker with&nbsp;friends</h1>
+            <p>Start a private table for no-limit Texas Hold’em. Send your friends a link and play in your browser.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="https://play.showdown.kiunke.dev">Play now</a>
+              <a class="button button-secondary" href="#deploy">Host your own</a>
+            </div>
+            <p class="play-note">Up to 10 players. Play chips only.</p>
           </div>
-          <p class="play-note">Up to 10 players <span aria-hidden="true">·</span> Play chips only</p>
+          <div class="hero-hand" aria-hidden="true">
+            <span class="card"><b>A</b><svg class="suit spade"><use href="#spade"/></svg></span>
+            <span class="card"><b>A</b><svg class="suit heart"><use href="#heart"/></svg></span>
+            <span class="card"><b>A</b><svg class="suit club"><use href="#club"/></svg></span>
+            <span class="card"><b>A</b><svg class="suit diamond"><use href="#diamond"/></svg></span>
+          </div>
         </div>
         <figure class="game-preview">
-          <img src="promo-dark.png" width="2000" height="1001" fetchpriority="high" alt="Showdown during a hand, with player stacks, community cards, and fold, call, and raise controls">
+          <picture>
+            <source id="preview-light" media="(prefers-color-scheme: light)" srcset="promo-light.png?v=3">
+            <img src="promo-dark.png?v=3" width="2000" height="1000" fetchpriority="high" alt="Showdown during a hand, with player stacks, community cards, and fold, check, and bet controls">
+          </picture>
         </figure>
       </div>
     </section>
@@ -85,7 +103,7 @@
           <div class="feature-art art-cards" aria-hidden="true">
             <span class="deal-deck"></span>
             <div class="art-board">
-              <span>Q <b>♠</b></span><span>8 <b>♥</b></span><span>Q <b>♦</b></span>
+              <span>Q<svg class="suit spade"><use href="#spade"/></svg></span><span>8<svg class="suit heart"><use href="#heart"/></svg></span><span>Q<svg class="suit diamond"><use href="#diamond"/></svg></span>
             </div>
           </div>
           <h3>Cash games and tournaments</h3>
@@ -93,7 +111,7 @@
         </article>
         <article class="feature">
           <div class="feature-art art-seats" aria-hidden="true">
-            <div class="art-invite"><span>showdown / table</span><span>↗</span></div>
+            <div class="art-invite"><span>showdown/t/</span><span>friday</span></div>
             <div class="art-table"><span class="art-guest">M</span><span class="art-guest">J</span><span class="art-guest">S</span></div>
           </div>
           <h3>Join with a link</h3>
@@ -119,14 +137,14 @@
           <div class="feature-art art-replay" aria-hidden="true">
             <div class="art-streets"><span>Flop</span><span>Turn</span><span>River</span></div>
             <div class="art-timeline"><span></span></div>
-            <div class="art-replay-result">River dealt <span>9 ♦</span></div>
+            <div class="art-replay-result">River dealt <span>9<svg class="suit diamond"><use href="#diamond"/></svg></span></div>
           </div>
           <h3>Hand replays and standings</h3>
           <p>Review a hand action by action, export the hand log, and see how everyone finished.</p>
         </article>
         <article class="feature">
           <div class="feature-art art-practice" aria-hidden="true">
-            <div class="art-board"><span>A <b>♣</b></span><span>8 <b>♥</b></span><span>A <b>♠</b></span></div>
+            <div class="art-board"><span>A<svg class="suit club"><use href="#club"/></svg></span><span>8<svg class="suit heart"><use href="#heart"/></svg></span><span>A<svg class="suit spade"><use href="#spade"/></svg></span></div>
             <span class="art-hint">Pair of aces</span>
           </div>
           <h3>Learn and practice</h3>
@@ -141,11 +159,11 @@
         </article>
         <article id="profiles" class="feature">
           <div class="feature-art art-sign-in" aria-hidden="true">
-            <div class="art-auth"><span>Revoked</span><strong><span class="auth-pending">Awaiting approval</span><span class="auth-done">✓ Approved</span></strong></div>
+            <div class="art-auth"><span>Revoked</span><strong><span class="auth-pending">Awaiting approval</span><span class="auth-done">Approved</span></strong></div>
           </div>
           <h3>Sign in with Revoked</h3>
           <p>On servers with Revoked enabled, use it to sign in to your player profile without a password.</p>
-          <a class="text-link" href="https://github.com/argseby/Showdown#settings">Revoked setup <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/argseby/Showdown#settings">Revoked setup</a>
         </article>
       </div>
     </section>
@@ -156,7 +174,7 @@
         <article class="hosted-option">
           <h3>Play on Showdown</h3>
           <p>Create a table in seconds. Invite links, hands, and chat expire after 24 hours.</p>
-          <a class="text-link" href="https://play.showdown.kiunke.dev">Open the game <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://play.showdown.kiunke.dev">Open the game</a>
         </article>
         <article class="self-hosted-option">
           <h3>Run it on your server</h3>
@@ -168,7 +186,7 @@ docker compose up -d</code></pre>
             <button type="button" id="copy-button" aria-label="Copy setup commands" hidden>Copy</button>
           </div>
           <p class="install-note">Open <code>http://localhost:8080</code> after startup. Use HTTPS for voice and video on a public domain.</p>
-          <a class="text-link" href="https://github.com/argseby/Showdown#install">Read the hosting guide <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/argseby/Showdown#install">Read the hosting guide</a>
         </article>
       </div>
     </section>
@@ -177,9 +195,9 @@ docker compose up -d</code></pre>
       <div class="container verification-inner">
         <div>
           <h2 id="verification-heading">How we test the game</h2>
-          <p>In one run, Showdown’s verifier dealt 4,343,686 hands and found zero rule violations or chip discrepancies.</p>
+          <p>In one run, Showdown’s verifier dealt <span class="figure">4,343,686</span> hands and found zero rule violations or chip discrepancies.</p>
         </div>
-        <a class="text-link" href="verification.json">View the test report <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="verification.json">View the test report</a>
       </div>
     </aside>
   </main>
