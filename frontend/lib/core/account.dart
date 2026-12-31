@@ -276,6 +276,7 @@ class ProfileStats {
 /// A sign-in with revoked this page is waiting on.
 typedef RevokedStart = ({
   String appLink,
+  String webLink,
   String wait,
   String issuer,
   String checkCode,
@@ -344,6 +345,10 @@ typedef MunkkiLink = ({bool connected, String trouble, int waiting});
 
 const munkkiNone = (connected: false, trouble: '', waiting: 0);
 
+/// A code that connects this profile in Muffin, and the address that opens
+/// Muffin with it filled in.
+typedef MuffinCode = ({String code, String link});
+
 /// The REST calls of the profile API.
 class AccountApi {
   AccountApi(this._rest);
@@ -397,8 +402,21 @@ class AccountApi {
     return (
       appLink: json['app_link'] as String? ?? '',
       wait: json['wait'] as String? ?? '',
+      webLink: json['web_link'] as String? ?? '',
       issuer: json['issuer'] as String? ?? issuer,
       checkCode: json['check_code'] as String? ?? '',
+    );
+  }
+
+  /// How a started sign-in stands; null while there is no answer.
+  Future<RevokedAnswer?> revokedWait(String wait) async {
+    final json = await _rest.postJson('/api/accounts/revoked/wait', {
+      'wait': wait,
+    });
+    if (json['done'] != true) return null;
+    return (
+      code: json['code'] as String? ?? '',
+      error: json['error'] as String? ?? '',
     );
   }
 
@@ -449,6 +467,7 @@ class AccountApi {
     return (
       appLink: json['app_link'] as String? ?? '',
       wait: json['wait'] as String? ?? '',
+      webLink: '',
       issuer: json['server'] as String? ?? '',
       checkCode: json['check_code'] as String? ?? '',
     );
@@ -523,6 +542,28 @@ class AccountApi {
   /// Ends the connection; recaps still waiting are dropped.
   Future<void> munkkiOff(String token) =>
       _rest.delete('/api/accounts/me/munkki', token: token);
+
+  /// Whether this profile is connected in Muffin.
+  Future<bool> muffin(String token) async {
+    final json = await _rest.getJson('/api/accounts/me/muffin', token: token);
+    return json['connected'] as bool? ?? false;
+  }
+
+  /// Asks for a code; the one before stops working.
+  /// Null when Muffin knew the player already and needs no code.
+  Future<MuffinCode?> muffinCode(String token) async {
+    final json = await _rest.postJson(
+      '/api/accounts/me/muffin/code',
+      const {},
+      token: token,
+    );
+    if (json['connected'] == true) return null;
+    return (code: json['code'] as String, link: json['link'] as String);
+  }
+
+  /// Ends the connection.
+  Future<void> muffinOff(String token) =>
+      _rest.delete('/api/accounts/me/muffin', token: token);
 
   /// Sets a new password. Every other device is signed out and a fresh
   /// recovery code comes back — the old one is spent.
@@ -750,6 +791,16 @@ final munkkiProvider = FutureProvider<MunkkiLink?>((ref) async {
   if (await ref.watch(munkkiEnabledProvider.future) != true) return null;
   return ref.read(accountApiProvider).munkki(token);
 });
+
+/// Whether the signed-in profile is connected in Muffin; null while signed
+/// out, and on an instance that does not offer it.
+final muffinProvider = FutureProvider<bool?>((ref) async {
+  final account = await ref.watch(accountProvider.future);
+  final token = ref.read(accountProvider.notifier).token;
+  if (account == null || token == null) return null;
+  if (await ref.watch(muffinEnabledProvider.future) != true) return null;
+  return ref.read(accountApiProvider).muffin(token);
+}, retry: (_, _) => null);
 
 /// The hands and milestones behind the record; null while signed out.
 final accountHighlightsProvider = FutureProvider<ProfileHighlights?>((

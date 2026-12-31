@@ -14,7 +14,7 @@ import '../friends/friends_playing_card.dart';
 import 'table_code.dart';
 
 /// The project's public page, linked from the footer.
-const projectUrl = 'https://github.com/argseby/Showdown';
+const projectUrl = 'https://github.com/sbkiunke/Showdown';
 
 /// The author credited in the footer, and their site.
 const authorName = 'kiunke.dev';

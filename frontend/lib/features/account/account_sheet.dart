@@ -9,8 +9,10 @@ import '../../app/theme.dart';
 import '../../core/account.dart';
 import '../../core/formatting.dart';
 import '../../core/friends.dart';
+import '../../core/providers.dart';
 import '../../core/rest_client.dart';
 import '../friends/friends_dialog.dart';
+import 'muffin_dialog.dart';
 import 'munkki_dialog.dart';
 import 'now_playing_dialog.dart';
 import 'stats_dialog.dart';
@@ -275,6 +277,30 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                         ? const Icon(LucideIcons.check, size: 14)
                         : null,
                     child: Text(l10n.munkkiOpen),
+                  ),
+                  const Gap(6),
+                ],
+              );
+            },
+          ),
+          // Only where the instance offers it. Muffin itself is asked when
+          // the dialog opens, not for every look at the profile.
+          Consumer(
+            builder: (context, ref, _) {
+              if (ref.watch(muffinEnabledProvider).value != true) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OutlineButton(
+                    key: const Key('account-muffin'),
+                    onPressed: () {
+                      ref.invalidate(muffinProvider);
+                      unawaited(showMuffinDialog(context));
+                    },
+                    leading: const Icon(LucideIcons.layoutGrid, size: 14),
+                    child: Text(l10n.muffinTitle),
                   ),
                   const Gap(6),
                 ],

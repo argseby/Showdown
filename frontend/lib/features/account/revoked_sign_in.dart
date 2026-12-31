@@ -139,6 +139,35 @@ class _RevokedSignInSectionState extends ConsumerState<RevokedSignInSection> {
     });
   }
 
+  /// The way without the app: the server's own page, in this tab.
+  Future<void> _inBrowser(String issuer) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    String? problem;
+    try {
+      final start = await ref
+          .read(accountApiProvider)
+          .revokedStart(issuer: issuer);
+      if (start.webLink.isNotEmpty) {
+        ref.read(revokedBrowserProvider).leave(start.webLink, wait: start.wait);
+      } else {
+        problem = mounted ? context.l10n.revokedFailed : null;
+      }
+    } on ApiException catch (e) {
+      problem = e.message;
+    } catch (e, stack) {
+      debugPrint('revoked page could not be opened: $e\n$stack');
+      problem = mounted ? context.l10n.revokedFailed : null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = problem;
+    });
+  }
+
   /// Spends the code: the player is signed in, or is asked for a handle
   /// first because the identity is new here.
   Future<void> _finish(String code) async {
@@ -168,24 +197,28 @@ class _RevokedSignInSectionState extends ConsumerState<RevokedSignInSection> {
     }
     final rest = ref.watch(restClientProvider);
     final fallback = ref.watch(revokedDefaultServerProvider).value ?? '';
-    final chosen = ref.watch(revokedServerProvider);
+    final only = ref.watch(revokedOnlyProvider).value ?? false;
+    // With one server there is nothing to choose, also not from before.
+    final chosen = only ? '' : ref.watch(revokedServerProvider);
     final server = chosen.isNotEmpty ? chosen : fallback;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Gap(14),
-        Row(
-          children: [
-            const Expanded(child: Divider()),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(l10n.revokedOr).muted().small(),
-            ),
-            const Expanded(child: Divider()),
-          ],
-        ),
-        const Gap(12),
+        if (!only) ...[
+          const Gap(14),
+          Row(
+            children: [
+              const Expanded(child: Divider()),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(l10n.revokedOr).muted().small(),
+              ),
+              const Expanded(child: Divider()),
+            ],
+          ),
+          const Gap(12),
+        ],
         if (_editing) ...[
           Text(l10n.revokedServerBody).muted().small(),
           const Gap(8),
@@ -240,8 +273,18 @@ class _RevokedSignInSectionState extends ConsumerState<RevokedSignInSection> {
             ),
           ),
         ],
+        if (server.isNotEmpty && !_editing) ...[
+          const Gap(8),
+          GhostButton(
+            key: const Key('revoked-in-browser'),
+            onPressed: _busy ? null : () => _inBrowser(server),
+            child: Text(l10n.revokedInBrowser).small(),
+          ),
+        ],
         const Gap(8),
-        if (_editing)
+        if (only)
+          const SizedBox.shrink()
+        else if (_editing)
           Wrap(
             alignment: WrapAlignment.center,
             children: [

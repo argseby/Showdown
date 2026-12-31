@@ -29,6 +29,12 @@ class _Browser implements RevokedBrowser {
   void go(String url) => opened.add(url);
   @override
   String? take() => null;
+
+  @override
+  void leave(String url, {required String wait}) {}
+
+  @override
+  String? takeWait() => null;
 }
 
 /// The server's side of it, moved along by the tests.

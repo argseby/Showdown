@@ -34,7 +34,7 @@
     "operatingSystem": "Web browser, Docker",
     "image": "https://showdown.kiunke.dev/promo-light.png?v=3",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "sameAs": ["https://github.com/argseby/Showdown"]
+    "sameAs": ["https://github.com/sbkiunke/Showdown"]
   }
   </script>
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
@@ -60,7 +60,7 @@
       <nav aria-label="Main">
         <a href="#features">Features</a>
         <a href="#deploy">Self-host</a>
-        <a href="https://github.com/argseby/Showdown">GitHub</a>
+        <a href="https://github.com/sbkiunke/Showdown">GitHub</a>
       </nav>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" hidden>
       </button>
@@ -163,7 +163,7 @@
           </div>
           <h3>Sign in with Revoked</h3>
           <p>On servers with Revoked enabled, use it to sign in to your player profile without a password.</p>
-          <a class="text-link" href="https://github.com/argseby/Showdown#settings">Revoked setup</a>
+          <a class="text-link" href="https://github.com/sbkiunke/Showdown#settings">Revoked setup</a>
         </article>
       </div>
     </section>
@@ -181,12 +181,13 @@
           <p>Use Docker Compose and choose how long to keep your games. Optional player profiles keep stats and friends across tables. You can also enable Revoked sign-in and share your current table through your Revoked vault.</p>
           <div class="install-command">
             <pre tabindex="0" aria-label="Docker Compose setup commands"><code id="install-code">mkdir -p showdown &amp;&amp; cd showdown
-curl -fsSLO https://raw.githubusercontent.com/argseby/Showdown/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/sbkiunke/Showdown/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/sbkiunke/Showdown/main/deploy/docker-compose.port.yml -o docker-compose.override.yml
 docker compose up -d</code></pre>
             <button type="button" id="copy-button" aria-label="Copy setup commands" hidden>Copy</button>
           </div>
           <p class="install-note">Open <code>http://localhost:8080</code> after startup. Use HTTPS for voice and video on a public domain.</p>
-          <a class="text-link" href="https://github.com/argseby/Showdown#install">Read the hosting guide</a>
+          <a class="text-link" href="https://github.com/sbkiunke/Showdown#install">Read the hosting guide</a>
         </article>
       </div>
     </section>
@@ -207,8 +208,8 @@ docker compose up -d</code></pre>
       <a class="brand" href="#" aria-label="Showdown home"><span class="brand-mark"><img src="logo-dark.png" width="640" height="250" alt=""></span> Showdown</a>
       <p>Open-source poker for private groups.</p>
       <nav aria-label="Footer">
-        <a href="https://github.com/argseby/Showdown">Source</a>
-        <a href="https://github.com/argseby/Showdown/blob/main/docs/rules.md">Rules</a>
+        <a href="https://github.com/sbkiunke/Showdown">Source</a>
+        <a href="https://github.com/sbkiunke/Showdown/blob/main/docs/rules.md">Rules</a>
         <a href="/privacy">Privacy</a>
       </nav>
     </div>

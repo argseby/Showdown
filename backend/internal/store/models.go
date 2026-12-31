@@ -122,6 +122,10 @@ type AccountIdentityRow struct {
 	AccountID string
 	CreatedAt int64
 	Name      string
+	// Family and FamilySubject are the shared ID, empty unless the person
+	// allowed it at the last sign-in. Never used to find a profile.
+	Family        string
+	FamilySubject string
 }
 
 // HandResultRow mirrors hand_results: one profile's part in one hand.

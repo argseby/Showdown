@@ -24,6 +24,12 @@ final revokedSignInEnabledProvider = FutureProvider<bool>(
   (ref) => ref.read(restClientProvider).revokedSignInEnabled(),
 );
 
+/// Whether signing in with revoked is the only way to a new profile. The
+/// password is then left to profiles that already have one.
+final revokedOnlyProvider = FutureProvider<bool>(
+  (ref) => ref.read(restClientProvider).revokedOnly(),
+);
+
 /// Whether this instance offers to keep the table a player is at in their
 /// own revoked vault. Only a profile that signs in with revoked has one.
 final revokedNowPlayingProvider = FutureProvider<bool>(
@@ -33,6 +39,11 @@ final revokedNowPlayingProvider = FutureProvider<bool>(
 /// Whether this instance offers to send a player's poker nights to Munkki.
 final munkkiEnabledProvider = FutureProvider<bool>(
   (ref) => ref.read(restClientProvider).munkkiEnabled(),
+);
+
+/// Whether this instance lets a player see their profile in Muffin.
+final muffinEnabledProvider = FutureProvider<bool>(
+  (ref) => ref.read(restClientProvider).muffinEnabled(),
 );
 
 /// The revoked server the sign-in starts with, until the player changes it.

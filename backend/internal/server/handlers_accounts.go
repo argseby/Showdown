@@ -65,6 +65,10 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if !s.accountsOn(w) {
 		return
 	}
+	if s.cfg.RevokedOnly {
+		writeError(w, http.StatusForbidden, protocol.ErrRevokedOnly, "new profiles are made by signing in with revoked")
+		return
+	}
 	var req registerRequest
 	if !decodeJSON(w, r, &req) {
 		return
@@ -406,6 +410,9 @@ func (s *Server) handleAccountUpdate(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("update account profile", "err", err)
 		writeError(w, http.StatusInternalServerError, protocol.ErrInternal, "could not save")
 		return
+	}
+	if req.DisplayName != nil {
+		s.muffinRenamed(r.Context(), a.ID)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"account": viewOf(a)})
 }

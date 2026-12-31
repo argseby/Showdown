@@ -247,6 +247,16 @@ class RestClient {
     }
   }
 
+  /// Whether that sign-in is the only way to a new profile.
+  Future<bool> revokedOnly() async {
+    try {
+      final json = await getJson('/api/config');
+      return json['revoked_only'] as bool? ?? false;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
   /// Whether this instance offers to keep the table a player is at in
   /// their own revoked vault.
   Future<bool> revokedNowPlayingEnabled() async {
@@ -263,6 +273,16 @@ class RestClient {
     try {
       final json = await getJson('/api/config');
       return json['munkki'] as bool? ?? false;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether this instance lets a player see their profile in Muffin.
+  Future<bool> muffinEnabled() async {
+    try {
+      final json = await getJson('/api/config');
+      return json['muffin'] as bool? ?? false;
     } on Object catch (_) {
       return false;
     }

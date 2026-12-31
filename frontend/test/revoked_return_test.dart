@@ -51,13 +51,30 @@ class _FakeBrowser implements RevokedBrowser {
     _error = null;
     return error;
   }
+
+  String? left;
+  String? wait;
+
+  @override
+  void leave(String url, {required String wait}) {
+    left = url;
+    this.wait = wait;
+  }
+
+  @override
+  String? takeWait() {
+    final kept = wait;
+    wait = null;
+    return kept;
+  }
 }
 
 /// A server whose sign-in stays unanswered until [answer] is set.
 class _Server {
-  _Server({this.linked = false});
+  _Server({this.linked = false, this.only = false});
 
   final bool linked;
+  final bool only;
   Map<String, dynamic>? answer;
   int asked = 0;
   final seen = <String>[];
@@ -72,7 +89,7 @@ class _Server {
           return http.Response(
             '{"ice_servers":[],"accounts":true,"revoked_sign_in":true,'
             '"revoked_default_server":"https://api.revoked.link",'
-            '"version":"v1.2.3"}',
+            '"revoked_only":$only,"version":"v1.2.3"}',
             200,
           );
         case '/api/accounts/revoked/start':
@@ -87,6 +104,7 @@ class _Server {
           return http.Response(
             jsonEncode({
               'app_link': _appLink,
+              'web_link': 'https://api.revoked.link/oidc/authorize?x=1',
               'wait': 'page-key',
               // The server's normalized form of what was typed.
               'issuer': issuer.startsWith('http') ? issuer : 'https://$issuer',
@@ -430,4 +448,54 @@ void main() {
 
     expect(server.seen.where((s) => s.contains('/revoked/')), isEmpty);
   });
+
+  signInTest('where revoked is the only way in, it is all that is shown', (
+    tester,
+  ) async {
+    final server = _Server(only: true);
+    final browser = await _openAccount(tester, server);
+
+    expect(find.byKey(const Key('account-password')), findsNothing);
+    expect(find.byKey(const Key('revoked-server-edit')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('revoked-in-browser')));
+    await tester.pumpAndSettle();
+    expect(browser.left, startsWith('https://api.revoked.link/'));
+    expect(browser.wait, 'page-key');
+
+    // A profile from before still has its password, but no new one is made.
+    await tester.tap(find.byKey(const Key('account-by-password')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('account-password')), findsOneWidget);
+    expect(find.byKey(const Key('account-switch-mode')), findsNothing);
+  });
+
+  for (final linked in [true, false]) {
+    signInTest('back from the page, the sign-in is finished ($linked)', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final server = _Server(linked: linked)
+        ..answer = {'done': true, 'code': 'one-time', 'error': ''};
+      final tokens = _MemoryTokens();
+      await tester.pumpWidget(
+        app(
+          overrides: [
+            restClientProvider.overrideWithValue(server.rest),
+            revokedBrowserProvider.overrideWithValue(
+              _FakeBrowser()..wait = 'page-key',
+            ),
+            accountTokenStoreProvider.overrideWithValue(tokens),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tokens.token, linked ? 't' : isNull);
+      expect(
+        find.text('Pick your name'),
+        linked ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 }

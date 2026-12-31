@@ -13,6 +13,13 @@ abstract class RevokedBrowser {
   /// could not reach this server and passed the answer to a browser.
   String? take();
 
+  /// Leaves for the revoked server's own page, for a player without the app.
+  /// The key that collects the answer stays with this tab until it is back.
+  void leave(String url, {required String wait});
+
+  /// The key [leave] kept, once.
+  String? takeWait();
+
   static RevokedBrowser create() => impl.createRevokedBrowser();
 }
 

@@ -119,6 +119,9 @@ func run() error {
 	// Recaps on their way to the players' Munkki accounts. Does nothing
 	// without MUNKKI_URL.
 	go srv.RunMunkki(ctx)
+	// Muffin hears which version its players' profiles are on now. Does
+	// nothing without MUFFIN_URL.
+	go srv.RunMuffin(ctx)
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           srv.Handler(),

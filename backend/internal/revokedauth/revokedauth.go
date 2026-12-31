@@ -249,7 +249,9 @@ func (c *Client) Discover(ctx context.Context, issuer string) (Metadata, error) 
 // revoked_return=background has the app hand the answer over itself rather
 // than through a browser, because the page waiting for it may be on another
 // device. It also has the app show the check code.
-func AppLink(clientID, redirectURI, state, nonce, challenge string, scopes, entries []string) string {
+//
+// family, when not empty, asks for the shared ID of that operator's apps.
+func AppLink(clientID, redirectURI, state, nonce, challenge string, scopes, entries []string, family string) string {
 	q := url.Values{
 		"client_id":             {clientID},
 		"redirect_uri":          {redirectURI},
@@ -261,13 +263,32 @@ func AppLink(clientID, redirectURI, state, nonce, challenge string, scopes, entr
 		"code_challenge_method": {"S256"},
 		"revoked_return":        {"background"},
 	}
+	asked := map[string]any{}
 	if len(entries) > 0 {
-		claims, _ := json.Marshal(map[string]any{
-			"userinfo": map[string]any{"revoked_links": map[string]any{"values": entries}},
-		})
+		asked["userinfo"] = map[string]any{"revoked_links": map[string]any{"values": entries}}
+	}
+	if family != "" {
+		asked["id_token"] = map[string]any{"revoked_family": map[string]any{"value": family}}
+	}
+	if len(asked) > 0 {
+		claims, _ := json.Marshal(asked)
 		q.Set("claims", string(claims))
 	}
-	return "revoked://signin?" + q.Encode()
+	return appScheme + q.Encode()
+}
+
+const appScheme = "revoked://signin?"
+
+// WebLink is the same request on the server's own page, for people without
+// the app. The answer comes back in the tab that asked, so nothing is left
+// to the background. It needs a server that is known in advance.
+func WebLink(md Metadata, appLink string) (string, error) {
+	q, err := url.ParseQuery(strings.TrimPrefix(appLink, appScheme))
+	if err != nil {
+		return "", err
+	}
+	q.Del("revoked_return")
+	return md.AuthorizationEndpoint + "?" + q.Encode(), nil
 }
 
 // Exchange redeems the authorization code. There is no client secret: the

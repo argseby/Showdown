@@ -155,6 +155,7 @@ const (
 	// Sign-in with revoked: off on this instance, the revoked server
 	// could not be used, or the half-finished sign-in has expired.
 	ErrRevokedOff    = "revoked_sign_in_disabled"
+	ErrRevokedOnly   = "revoked_sign_in_required"
 	ErrRevokedServer = "revoked_server_unusable"
 	ErrRevokedState  = "revoked_sign_in_expired"
 	// The table link in a player's own revoked vault: off for this
@@ -164,11 +165,14 @@ const (
 	ErrRevokedIdentity = "revoked_identity_required"
 	// Wins sent to Munkki: off for this instance, or the code on the screen
 	// was not approved in time.
-	ErrMunkkiOff      = "munkki_disabled"
-	ErrMunkkiExpired  = "munkki_connect_expired"
-	ErrHandleTaken    = "handle_taken"
-	ErrBadCredentials = "bad_credentials"
-	ErrInternal       = "internal_error"
+	ErrMunkkiOff     = "munkki_disabled"
+	ErrMunkkiExpired = "munkki_connect_expired"
+	// Profiles in Muffin: off for this instance, or it gave no answer.
+	ErrMuffinOff         = "muffin_disabled"
+	ErrMuffinUnreachable = "muffin_unreachable"
+	ErrHandleTaken       = "handle_taken"
+	ErrBadCredentials    = "bad_credentials"
+	ErrInternal          = "internal_error"
 )
 
 // ---- client payloads ------------------------------------------------------------

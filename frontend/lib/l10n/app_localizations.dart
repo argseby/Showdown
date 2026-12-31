@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -680,6 +677,30 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get revokedBack;
 
+  /// No description provided for @revokedOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A profile keeps your statistics across tables. You sign in with Revoked, without a password. You can always play as a guest instead.'**
+  String get revokedOnlyBody;
+
+  /// No description provided for @revokedInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Without the app: continue in the browser'**
+  String get revokedInBrowser;
+
+  /// No description provided for @accountByPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a password from before'**
+  String get accountByPassword;
+
+  /// No description provided for @accountByRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Revoked'**
+  String get accountByRevoked;
+
   /// No description provided for @revokedOr.
   ///
   /// In en, this message translates to:
@@ -955,6 +976,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Really disconnect? Showdown then sends Munkki no more recaps. What you already shared stays in Munkki.'**
   String get munkkiOffBody;
+
+  /// No description provided for @muffinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Muffin'**
+  String get muffinTitle;
+
+  /// No description provided for @muffinBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In Muffin you see the apps of kiunke.dev in one place, report bugs and follow what becomes of your wishes.'**
+  String get muffinBody;
+
+  /// No description provided for @muffinPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Muffin is sent your player name, the version of Showdown and your browser. Tables, chats and hands are not sent.'**
+  String get muffinPrivacy;
+
+  /// No description provided for @muffinConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Muffin'**
+  String get muffinConnect;
+
+  /// No description provided for @muffinCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the connection in Muffin. If Muffin is open on another device, enter this code there. It is valid for 10 minutes.'**
+  String get muffinCodeBody;
+
+  /// No description provided for @muffinOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in Muffin'**
+  String get muffinOpenLink;
+
+  /// No description provided for @muffinCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get muffinCopy;
+
+  /// No description provided for @muffinConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile is connected in Muffin.'**
+  String get muffinConnected;
+
+  /// No description provided for @muffinOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get muffinOff;
+
+  /// No description provided for @muffinOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Really disconnect? Muffin then deletes what it knows about this profile. Your reports stay.'**
+  String get muffinOffBody;
+
+  /// No description provided for @muffinSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to connect your profile to Muffin.'**
+  String get muffinSignIn;
+
+  /// No description provided for @muffinOffHere.
+  ///
+  /// In en, this message translates to:
+  /// **'This instance does not work with Muffin.'**
+  String get muffinOffHere;
+
+  /// No description provided for @muffinUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Muffin is not answering right now. Please try again later.'**
+  String get muffinUnreachable;
+
+  /// No description provided for @muffinRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get muffinRetry;
+
+  /// No description provided for @muffinFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work. Please try again.'**
+  String get muffinFailed;
 
   /// No description provided for @accountRecoveryTitle.
   ///

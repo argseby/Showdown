@@ -7,6 +7,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/account.dart';
+import '../../core/providers.dart';
 import '../../core/rest_client.dart';
 import 'revoked_sign_in.dart';
 import 'visibility_dialog.dart';
@@ -36,6 +37,10 @@ class _AccountDialogState extends ConsumerState<AccountDialog> {
   final _password = TextEditingController();
   bool _busy = false;
   String? _error;
+
+  /// Where revoked is the only way in, the password waits behind a link for
+  /// the profiles that still have one.
+  bool _byPassword = false;
 
   /// Shown once after sign-up: the only way back in without the password.
   String? _recoveryCode;
@@ -213,6 +218,51 @@ class _AccountDialogState extends ConsumerState<AccountDialog> {
         ],
       );
     }
+    final config = ref.watch(revokedOnlyProvider);
+    if (config.isLoading) {
+      // Which form it will be is not known yet; neither is shown on a guess.
+      return AlertDialog(
+        title: Text(l10n.accountSignInTitle),
+        content: const SizedBox(
+          width: 360,
+          height: 120,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (config.value == true && !_byPassword) {
+      return AlertDialog(
+        title: Text(l10n.accountSignInTitle),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.revokedOnlyBody).muted().small(),
+                const Gap(16),
+                const RevokedSignInSection(),
+                GhostButton(
+                  key: const Key('account-by-password'),
+                  onPressed: () => setState(() {
+                    _byPassword = true;
+                    _register = false;
+                  }),
+                  child: Text(l10n.accountByPassword).small(),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          OutlineButton(
+            onPressed: () => closeOverlay<void>(context),
+            child: Text(l10n.cancel),
+          ),
+        ],
+      );
+    }
     return AlertDialog(
       title: Text(
         _register ? l10n.accountCreateTitle : l10n.accountSignInTitle,
@@ -259,17 +309,28 @@ class _AccountDialogState extends ConsumerState<AccountDialog> {
                   ),
                 ],
                 const Gap(10),
-                GhostButton(
-                  key: const Key('account-switch-mode'),
-                  onPressed: () => setState(() {
-                    _register = !_register;
-                    _error = null;
-                  }),
-                  child: Text(
-                    _register ? l10n.accountHaveOne : l10n.accountNeedOne,
-                  ).small(),
-                ),
-                const RevokedSignInSection(),
+                if (_byPassword)
+                  GhostButton(
+                    key: const Key('account-by-revoked'),
+                    onPressed: () => setState(() {
+                      _byPassword = false;
+                      _error = null;
+                    }),
+                    child: Text(l10n.accountByRevoked).small(),
+                  )
+                else ...[
+                  GhostButton(
+                    key: const Key('account-switch-mode'),
+                    onPressed: () => setState(() {
+                      _register = !_register;
+                      _error = null;
+                    }),
+                    child: Text(
+                      _register ? l10n.accountHaveOne : l10n.accountNeedOne,
+                    ).small(),
+                  ),
+                  const RevokedSignInSection(),
+                ],
               ],
             ),
           ),

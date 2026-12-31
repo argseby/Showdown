@@ -1,10 +1,10 @@
-# Runs the published images (ghcr.io/argseby/showdown-*). IMAGE_TAG picks a
+# Runs the published images (ghcr.io/sbkiunke/showdown-*). IMAGE_TAG picks a
 # release, IMAGE_OWNER only matters for a fork that publishes its own images.
 # To build from source instead, add deploy/docker-compose.build.yml
 # (make build / make up do that).
 services:
   web:
-    image: ghcr.io/${IMAGE_OWNER:-argseby}/showdown-web:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-sbkiunke}/showdown-web:${IMAGE_TAG:-latest}
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
       # Not plain "api": that is a common service name, and on a shared
@@ -17,7 +17,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
   api:
-    image: ghcr.io/${IMAGE_OWNER:-argseby}/showdown-api:${IMAGE_TAG:-latest}
+    image: ghcr.io/${IMAGE_OWNER:-sbkiunke}/showdown-api:${IMAGE_TAG:-latest}
     networks:
       default:
         aliases: [showdown-api]   # the name web proxies to; see API_UPSTREAM
@@ -33,12 +33,19 @@ services:
       REVOKED_SIGN_IN: ${REVOKED_SIGN_IN:-false}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
       REVOKED_ISSUERS: ${REVOKED_ISSUERS:-}
+      REVOKED_ONLY: ${REVOKED_ONLY:-false}
+      REVOKED_FAMILY: ${REVOKED_FAMILY:-}
       REVOKED_DEFAULT_ISSUER: ${REVOKED_DEFAULT_ISSUER:-https://api.revoked.link}
       # The table a player is at, kept in their own revoked vault. Needs
       # REVOKED_SIGN_IN=true (see .env.example).
       REVOKED_NOW_PLAYING: ${REVOKED_NOW_PLAYING:-false}
       # Where Munkki takes players' recaps. Empty = off; needs ACCOUNTS=true.
       MUNKKI_URL: ${MUNKKI_URL:-}
+      # Players' profiles in Muffin. Empty = off; needs ACCOUNTS=true and all
+      # three (see .env.example).
+      MUFFIN_URL: ${MUFFIN_URL:-}
+      MUFFIN_SECRET: ${MUFFIN_SECRET:-}
+      MUFFIN_APP_URL: ${MUFFIN_APP_URL:-}
       # WEBRTC_STUN_URLS was called VOICE_STUN_URLS in the first releases; both work.
       WEBRTC_STUN_URLS: ${WEBRTC_STUN_URLS:-${VOICE_STUN_URLS:-}}
       WEBRTC_TURN_URLS: ${WEBRTC_TURN_URLS:-}

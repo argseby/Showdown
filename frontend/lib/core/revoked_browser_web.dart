@@ -11,6 +11,15 @@ bool _looked = false;
 void captureRevokedReturn() {
   if (_looked) return;
   _looked = true;
+  // Back from the server's page: go on where the player left.
+  final path = web.window.sessionStorage.getItem('revoked_path');
+  if (path != null && path.startsWith('/') && Uri.base.path == '/') {
+    web.window.history.replaceState(
+      null,
+      '',
+      '$path${Uri.base.hasQuery ? '?${Uri.base.query}' : ''}',
+    );
+  }
   final q = Uri.base.queryParameters;
   final error = q['revoked_error'];
   if (error == null) return;
@@ -35,6 +44,26 @@ class _WebRevokedBrowser implements RevokedBrowser {
     final error = _captured;
     _captured = null;
     return error;
+  }
+
+  static const _waitKey = 'revoked_wait';
+  static const _pathKey = 'revoked_path';
+
+  @override
+  void leave(String url, {required String wait}) {
+    web.window.sessionStorage
+      ..setItem(_waitKey, wait)
+      ..setItem(_pathKey, web.window.location.pathname);
+    web.window.location.assign(url);
+  }
+
+  @override
+  String? takeWait() {
+    final wait = web.window.sessionStorage.getItem(_waitKey);
+    web.window.sessionStorage
+      ..removeItem(_waitKey)
+      ..removeItem(_pathKey);
+    return wait;
   }
 }
 

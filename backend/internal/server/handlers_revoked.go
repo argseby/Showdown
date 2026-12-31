@@ -63,6 +63,7 @@ type revokedHandoff struct {
 	subject   string
 	name      string
 	suggested string
+	family    revokedauth.Family
 
 	expires time.Time
 }
@@ -240,14 +241,18 @@ func (s *Server) handleRevokedStart(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(asked) == "" {
 		asked = r.URL.Query().Get("issuer")
 	}
+	if s.cfg.RevokedOnly {
+		asked = s.cfg.RevokedDefaultIssuer
+	}
 	var issuer string
+	var md revokedauth.Metadata
 	if strings.TrimSpace(asked) != "" {
 		var err error
 		if issuer, err = revokedauth.NormalizeIssuer(asked); err != nil {
 			writeError(w, http.StatusBadRequest, protocol.ErrValidation, err.Error())
 			return
 		}
-		if _, err = s.revoked.Discover(r.Context(), issuer); err != nil {
+		if md, err = s.revoked.Discover(r.Context(), issuer); err != nil {
 			var re *revokedauth.Error
 			if errors.As(err, &re) {
 				writeError(w, http.StatusBadGateway, protocol.ErrRevokedServer, re.Reason)
@@ -271,11 +276,20 @@ func (s *Server) handleRevokedStart(w http.ResponseWriter, r *http.Request) {
 		issuer: issuer, nonce: nonce, verifier: verifier, wait: wait,
 		expires: s.now().Add(revokedFlowLifetime),
 	})
+	appLink := revokedauth.AppLink(
+		s.cfg.PublicOrigin, s.revokedRedirectURI(), state, nonce, challenge, revokedScopes, []string{revokedNameKey}, s.cfg.RevokedFamily)
+	webLink := ""
+	if issuer != "" {
+		if webLink, err = revokedauth.WebLink(md, appLink); err != nil {
+			s.log.Error("revoked web link", "err", err)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"app_link": revokedauth.AppLink(
-			s.cfg.PublicOrigin, s.revokedRedirectURI(), state, nonce, challenge, revokedScopes, []string{revokedNameKey}),
-		"wait":   wait,
-		"issuer": issuer,
+		"app_link": appLink,
+		// The same request on the server's page, once the server is known.
+		"web_link": webLink,
+		"wait":     wait,
+		"issuer":   issuer,
 		// Shown next to the prompt in the app, so the player can see the
 		// request they are approving is this one.
 		"check_code": revokedauth.CheckCode(challenge),
@@ -363,6 +377,10 @@ func (s *Server) revokedAnswer(r *http.Request, flow *revokedFlow, q url.Values)
 		return "", "bad_identity"
 	}
 
+	family := claims.Family
+	if family.ID == "" || family.ID != s.cfg.RevokedFamily || family.Subject == "" {
+		family = revokedauth.Family{}
+	}
 	handoff := &revokedHandoff{expires: s.now().Add(revokedFlowLifetime)}
 	a, err := s.store.GetAccountByIdentity(r.Context(), claims.Issuer, claims.Subject)
 	switch {
@@ -372,11 +390,15 @@ func (s *Server) revokedAnswer(r *http.Request, flow *revokedFlow, q url.Values)
 			s.log.Error("create account session", "err", err)
 			return "", "internal"
 		}
+		// Whoever no longer allows the shared ID is no longer recognised.
+		if err := s.store.SetIdentityFamily(r.Context(), claims.Issuer, claims.Subject, family.ID, family.Subject); err != nil {
+			s.log.Error("set identity family", "err", err)
+		}
 		handoff.token, handoff.account = token, a
 	case errors.Is(err, store.ErrNotFound):
 		// Nobody here yet. The profile is not created behind their back:
 		// the app asks for a handle first, and that call makes it.
-		handoff.issuer, handoff.subject = claims.Issuer, claims.Subject
+		handoff.issuer, handoff.subject, handoff.family = claims.Issuer, claims.Subject, family
 		name, err := s.revoked.ReadEntry(r.Context(), issuer, tokens.AccessToken, revokedNameKey)
 		if err != nil {
 			s.log.Warn("revoked name entry", "issuer", issuer, "err", err)
@@ -509,6 +531,7 @@ func (s *Server) handleRevokedClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	ident := store.AccountIdentityRow{
 		Issuer: h.issuer, Subject: h.subject, CreatedAt: now, Name: h.name,
+		Family: h.family.ID, FamilySubject: h.family.Subject,
 	}
 	if err := s.store.CreateAccountWithIdentity(r.Context(), row, ident); err != nil {
 		switch {

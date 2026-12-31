@@ -1,0 +1,7 @@
+# Publishes the web container on the host, for an installation without a reverse proxy in
+# Docker. Saved as docker-compose.override.yml next to docker-compose.yml, compose uses it
+# by itself (see README).
+services:
+  web:
+    ports:
+      - "${WEB_PORT:-8080}:80"

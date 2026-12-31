@@ -89,17 +89,21 @@ always play.
 
 You need Docker with the Compose plugin. Nothing is compiled on your machine.
 
-**1. Get the compose file**
+**1. Get the compose files**
 
 ```
 mkdir showdown && cd showdown
-curl -fsSLO https://raw.githubusercontent.com/argseby/Showdown/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/sbkiunke/Showdown/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/sbkiunke/Showdown/main/deploy/docker-compose.port.yml -o docker-compose.override.yml
 ```
+
+The second file publishes port 8080. Leave it out if a reverse proxy in Docker reaches the
+stack over its own network (see below).
 
 **2. Optional: settings**
 
 ```
-curl -fsSL https://raw.githubusercontent.com/argseby/Showdown/main/.env.example -o .env
+curl -fsSL https://raw.githubusercontent.com/sbkiunke/Showdown/main/.env.example -o .env
 ```
 
 Edit `.env` if you want a different port, limits, a pinned release or STUN/TURN servers
@@ -119,6 +123,8 @@ Open `http://localhost:8080`, create a table and share the link with your group 
 ```
 docker compose pull && docker compose up -d
 ```
+
+With a pinned release, change `IMAGE_TAG` in `.env` first.
 
 Migrations run at start. A restart voids the hand that was in progress; players
 reconnect into their seats.
@@ -160,8 +166,8 @@ docker compose -f docker-compose.yml -f deploy/docker-compose.tls.yml up -d
 Caddy obtains and renews the certificate.
 
 **Portainer**: add a repository stack with compose path `docker-compose.yml` and set
-the variables from `.env` in the stack environment. Updates are "re-pull image and
-redeploy".
+the variables from `.env` in the stack environment. To update, set `IMAGE_TAG` to the new
+release and redeploy. With `latest`, redeploy with "re-pull image" switched on.
 
 ## Settings
 
@@ -169,7 +175,7 @@ All settings live in `.env`; everything has a default.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `WEB_PORT` | `8080` | port published on the host |
+| `WEB_PORT` | `8080` | port published on the host (with `deploy/docker-compose.port.yml`) |
 | `SITE_ADDRESS` | `:80` | keep `:80` behind a proxy; a host name switches on automatic HTTPS |
 | `WEBRTC_STUN_URLS` | empty | STUN servers for voice and video across networks, comma-separated, e.g. `stun:stun.l.google.com:19302` (public, no account needed). STUN only tells browsers their public address; audio and video stay browser to browser. Empty = same network only. Two servers, e.g. `stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302`, let the app recognise a symmetric NAT and tell the player that a relay is needed. The old name `VOICE_STUN_URLS` still works |
 | `WEBRTC_TURN_URLS` | empty | TURN relay for players whose networks block direct connections (strict NAT, mobile carriers), `turn:`/`turns:` URLs, comma-separated. Media then passes through that relay, so it needs your own coturn or a hosted TURN service. Requires `WEBRTC_TURN_USERNAME` and `WEBRTC_TURN_CREDENTIAL` |
@@ -177,14 +183,16 @@ All settings live in `.env`; everything has a default.
 | `TABLE_MAX_HOURS` | `0` | close a table automatically once it has run this long. The table is told in its chat ten minutes before, then ends after the hand it is playing; one that cannot finish that hand is ended five minutes later anyway, which is what frees a table nobody can play on. A new round on the same table starts the clock over. `0` = no limit |
 | `MAX_TABLES` | `100` | cap on tables that have not ended |
 | `PLAYER_ADVICE` | `true` | whether a player may be told what to do on their turn — fold, check, call or raise — by the same strategy the bots play. `false` withholds the recommendation for the whole instance; hosts can also refuse it per table. It governs the recommendation alone: what a player's own cards make is read back to them either way |
-| `IMAGE_TAG` | `latest` | `latest` = newest release, `v1.1.0` = a fixed release, `edge` = every commit on `main` |
-| `IMAGE_OWNER` | `argseby` | only for a fork that publishes its own images |
+| `IMAGE_TAG` | `latest` | `latest` = newest release, `v1.1.0` = a fixed release, `edge` = the same as `latest`, for older setups |
+| `IMAGE_OWNER` | `sbkiunke` | only for a fork that publishes its own images |
 | `PROXY_NETWORK` | – | with the proxy override: the Docker network of your reverse proxy |
 | `API_UPSTREAM` | `showdown-api:8080` | what the web container proxies `/api` and `/ws` to |
 | `REVOKED_SIGN_IN` | `false` | offer sign-in with revoked (needs `ACCOUNTS` and `PUBLIC_ORIGIN`) |
 | `PUBLIC_ORIGIN` | – | the address players reach this instance at, no path |
 | `REVOKED_ISSUERS` | – | only these revoked servers; empty accepts any |
+| `REVOKED_ONLY` | `false` | the one server in `REVOKED_ISSUERS` is the only way to a new profile; profiles with a password keep it |
 | `REVOKED_DEFAULT_ISSUER` | `https://api.revoked.link` | the revoked server the sign-in starts with; players can change it |
+| `REVOKED_FAMILY` | – | the address that lists the operator's own apps; a player can allow them to recognise the same person |
 | `REVOKED_NOW_PLAYING` | `false` | let a player keep the table they are at in their own revoked vault (needs `REVOKED_SIGN_IN`) |
 | `MUNKKI_URL` | – | the address of Munkki's receiver for players' recaps (`https`, no query; needs `ACCOUNTS`). Empty = off, nothing is sent |
 
@@ -224,13 +232,16 @@ For development or a fork. The web image compiles the Flutter client: a few minu
 about 2 GB of disk.
 
 ```
-git clone https://github.com/argseby/Showdown.git && cd Showdown
+git clone https://github.com/sbkiunke/Showdown.git && cd Showdown
 cp .env.example .env
 make up      # = docker compose -f docker-compose.yml -f deploy/docker-compose.build.yml up -d --build
 ```
 
-Releases: push a tag `v*` and the CI publishes both images as that version and
-`latest`; every green push to `main` publishes `edge`. A fork publishes under its own
+Releases: every push to `main` is tested, and when the app itself changed (`backend/`,
+`frontend/`, `deploy/Caddyfile`), the same CI run publishes both images as the next version
+and `latest`, then creates the tag and the GitHub release. The commit messages decide the
+number: `fix:` raises the last one, `feat:` the middle one, `feat!:` or `breaking:` the
+first. Other messages release nothing. Do not push tags by hand. A fork publishes under its own
 owner and sets `IMAGE_OWNER`; make the packages public so they can be pulled without a
 login.
 

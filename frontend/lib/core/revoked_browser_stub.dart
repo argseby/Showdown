@@ -8,6 +8,12 @@ class _NoRevokedBrowser implements RevokedBrowser {
 
   @override
   String? take() => null;
+
+  @override
+  void leave(String url, {required String wait}) {}
+
+  @override
+  String? takeWait() => null;
 }
 
 RevokedBrowser createRevokedBrowser() => _NoRevokedBrowser();

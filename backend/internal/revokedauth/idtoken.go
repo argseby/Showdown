@@ -34,6 +34,16 @@ type Claims struct {
 	// the same across services. Stored by nobody here; it exists so a
 	// later feature can recognise one person across two revoked servers.
 	RevokedIdentity string `json:"revoked_identity"`
+	// Family is the shared ID, only there when it was asked for and the
+	// person agreed. It recognises a profile in the operator's other apps
+	// and never signs anyone in.
+	Family Family `json:"revoked_family"`
+}
+
+// Family is one person in the apps of one operator.
+type Family struct {
+	ID      string `json:"id"`
+	Subject string `json:"sub"`
 }
 
 // audience accepts both shapes RFC 7519 allows: one string or a list.

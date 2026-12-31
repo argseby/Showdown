@@ -12,6 +12,7 @@ import (
 
 	"showdown/internal/buildinfo"
 	"showdown/internal/config"
+	"showdown/internal/muffin"
 	"showdown/internal/munkki"
 	"showdown/internal/revokedauth"
 	"showdown/internal/store"
@@ -57,6 +58,10 @@ type Server struct {
 	munkki         *munkki.Client
 	munkkiConnects *munkkiConnects
 
+	// muffin shows profiles in the Muffin portal; nil when the instance does
+	// not offer it.
+	muffin *muffin.Client
+
 	// users holds the open user sockets (/ws/me), one profile to many
 	// devices; nil is fine and simply means nobody is reachable.
 	users *userHub
@@ -100,6 +105,9 @@ func New(cfg config.Config, st *store.Store, reg *table.Registry, log *slog.Logg
 		s.munkki = munkki.New(cfg.MunkkiURL)
 		s.munkkiConnects = &munkkiConnects{open: map[string]munkkiPending{}}
 		reg.BeforeDelete(s.recapDeletedTable)
+	}
+	if cfg.Accounts && cfg.MuffinURL != "" {
+		s.muffin = muffin.New(cfg.MuffinURL, cfg.MuffinSecret, cfg.MuffinAppURL)
 	}
 	s.routes()
 	return s
@@ -166,6 +174,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/accounts/me/munkki/wait", s.rateLimited(s.limRevokedWait, s.handleMunkkiWait))
 	s.mux.HandleFunc("GET /api/accounts/me/munkki", s.rateLimited(s.limInfo, s.handleMunkki))
 	s.mux.HandleFunc("DELETE /api/accounts/me/munkki", s.rateLimited(s.limAccount, s.handleMunkkiOff))
+	s.mux.HandleFunc("POST /api/accounts/me/muffin/code", s.rateLimited(s.limAccount, s.handleMuffinCode))
+	s.mux.HandleFunc("GET /api/accounts/me/muffin", s.rateLimited(s.limInfo, s.handleMuffin))
+	s.mux.HandleFunc("DELETE /api/accounts/me/muffin", s.rateLimited(s.limAccount, s.handleMuffinOff))
 
 	// Table admin: every route is guarded by the table's own admin token.
 	s.mux.HandleFunc("GET /api/admin/tables/{id}", s.requireTableAdmin(s.handleAdminGetTable))
@@ -251,11 +262,15 @@ func (s *Server) handleConfig(w http.ResponseWriter, _ *http.Request) {
 		"revoked_sign_in": s.revoked != nil,
 		// The revoked server the sign-in starts with; players can change it.
 		"revoked_default_server": s.cfg.RevokedDefaultIssuer,
+		// Whether that server is the only way to a new profile.
+		"revoked_only": s.revoked != nil && s.cfg.RevokedOnly,
 		// Whether a signed-in player can have this instance keep the
 		// table they are at in their own revoked vault.
 		"revoked_now_playing": s.nowPlayingOn(),
 		// Whether a signed-in player can have their poker nights sent to Munkki.
 		"munkki": s.munkki != nil,
+		// Whether a signed-in player can see their profile in Muffin.
+		"muffin": s.muffin != nil,
 		// Whether this instance lets a player be told what to do on their
 		// turn; with it off no client offers the recommendation. What a
 		// player's own cards make is theirs either way.

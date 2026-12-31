@@ -1,10 +1,20 @@
 name: ci
 
+# A push to main is tested, built and released in one run. The release creates
+# its own tag, and GitHub starts no further run for that one.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
+
+permissions:
+  contents: read
+
+# A newer push replaces a running check of a pull request. On main it waits, so
+# a release is never cut off half way.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GO_VERSION: "1.26.2"
@@ -55,9 +65,10 @@ jobs:
       - run: dart format --set-exit-if-changed lib test
       - run: flutter analyze --fatal-infos
       - run: flutter test
-      - run: flutter build web --wasm --release --no-web-resources-cdn
 
+  # Only for pull requests: on main the release builds the same images.
   compose:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
@@ -65,58 +76,78 @@ jobs:
       - name: docker compose build
         run: IMAGE_OWNER=ci docker compose -f docker-compose.yml -f deploy/docker-compose.build.yml build
 
-  # Image publishing with the workflow's own token (no extra secrets needed):
-  # a pushed tag v* publishes that version plus "latest"; every green push to
-  # main publishes "edge".
-  publish:
+  # Publishes with the workflow's own token, no extra secrets needed. A push
+  # without a "feat:" or "fix:" commit in the app itself releases nothing.
+  release:
+    if: github.event_name == 'push'
+    needs: [backend, frontend]
     runs-on: ubuntu-latest
-    needs: [compose]
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      # Image names must be lowercase; the GitHub owner name may not be.
-      - name: Lowercase the image owner and pick the tags
+        with:
+          fetch-depth: 0
+      - name: Next version
+        id: next
         run: |
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          echo "IMAGE_OWNER=$owner" >> "$GITHUB_ENV"
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "TAGS_API=ghcr.io/$owner/showdown-api:$GITHUB_REF_NAME,ghcr.io/$owner/showdown-api:latest" >> "$GITHUB_ENV"
-            echo "TAGS_WEB=ghcr.io/$owner/showdown-web:$GITHUB_REF_NAME,ghcr.io/$owner/showdown-web:latest" >> "$GITHUB_ENV"
-            echo "VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
-          else
-            echo "TAGS_API=ghcr.io/$owner/showdown-api:edge" >> "$GITHUB_ENV"
-            echo "TAGS_WEB=ghcr.io/$owner/showdown-web:edge" >> "$GITHUB_ENV"
-            echo "VERSION=edge-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-          fi
+          version=$(.github/next-version.sh none v1.0.0 backend frontend deploy/Caddyfile)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Image names must be lowercase; the GitHub owner name may not be.
+          echo "images=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/showdown" >> "$GITHUB_OUTPUT"
+          echo "${version:-Nothing to release}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: docker/setup-buildx-action@v3
+        if: steps.next.outputs.version != ''
       - name: Log in to GHCR
+        if: steps.next.outputs.version != ''
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push api
+        if: steps.next.outputs.version != ''
         uses: docker/build-push-action@v6
         with:
           context: backend
           push: true
-          tags: ${{ env.TAGS_API }}
+          tags: ${{ steps.next.outputs.images }}-api:${{ steps.next.outputs.version }}
           build-args: |
-            VERSION=${{ env.VERSION }}
+            VERSION=${{ steps.next.outputs.version }}
       - name: Build and push web
+        if: steps.next.outputs.version != ''
         uses: docker/build-push-action@v6
         with:
           context: frontend
           build-contexts: deploy=deploy
           push: true
-          tags: ${{ env.TAGS_WEB }}
+          tags: ${{ steps.next.outputs.images }}-web:${{ steps.next.outputs.version }}
+      # Only once both images exist, so "latest" never mixes two releases.
+      # "edge" is the same image, for stacks that still follow it.
+      - name: Point latest and edge at this release
+        if: steps.next.outputs.version != ''
+        env:
+          IMAGES: ${{ steps.next.outputs.images }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          for part in api web; do
+            docker buildx imagetools create -t "$IMAGES-$part:latest" -t "$IMAGES-$part:edge" "$IMAGES-$part:$VERSION"
+          done
+      - name: Tag and GitHub release
+        if: steps.next.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          git tag "$VERSION"
+          git push origin "$VERSION"
+          gh release create "$VERSION" --verify-tag --generate-notes
+
       # Last: the server downloads the new image. The address is a secret, because anyone who
       # has it can redeploy the app.
       - name: Update the server
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.next.outputs.version != ''
         env:
           WEBHOOK: ${{ secrets.PORTAINER_WEBHOOK }}
         run: |

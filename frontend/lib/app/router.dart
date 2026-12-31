@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/account/muffin_dialog.dart';
 import '../features/join/join_page.dart';
 import '../features/landing/landing_page.dart';
 import '../features/table/play_page.dart';
@@ -29,6 +30,7 @@ GoRouter createRouter({
     initialLocation: initialLocation,
     routes: [
       GoRoute(path: '/', builder: (context, state) => const LandingPage()),
+      GoRoute(path: '/muffin', builder: (context, state) => const MuffinPage()),
       GoRoute(
         path: '/t/:tableId',
         builder: (context, state) =>

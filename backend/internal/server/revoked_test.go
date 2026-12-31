@@ -386,6 +386,45 @@ func TestRevokedPageWaitsForTheAnswer(t *testing.T) {
 	}
 }
 
+// TestRevokedOnly covers an instance whose one revoked server is the only way
+// to a new profile, for players with and without the app.
+func TestRevokedOnly(t *testing.T) {
+	t.Parallel()
+	issuer := newFakeRevoked(t)
+	env := map[string]string{
+		"REVOKED_ALLOW_PRIVATE_NETWORK": "true", "REVOKED_ISSUERS": issuer.URL, "REVOKED_ONLY": "true",
+	}
+	for k, v := range revokedOn {
+		env[k] = v
+	}
+	h := newHarness(t, t.TempDir(), "", env)
+	defer h.stop()
+
+	if _, out := h.request(http.MethodGet, "/api/config", "", nil); out["revoked_only"] != true || out["revoked_default_server"] != issuer.URL {
+		t.Fatalf("config: %v", out)
+	}
+	status, out := h.request(http.MethodPost, "/api/accounts", "", map[string]string{"handle": "robin", "password": "a-long-password"})
+	if status != http.StatusForbidden || errCode(out) != "revoked_sign_in_required" {
+		t.Fatalf("a new profile with a password: %d %v", status, out)
+	}
+
+	// Whatever the page asks for, it is the one server that is asked.
+	status, out = h.request(http.MethodPost, "/api/accounts/revoked/start", "", map[string]string{"issuer": "https://other.example"})
+	if status != http.StatusOK || out["issuer"] != issuer.URL {
+		t.Fatalf("start: %d %v", status, out)
+	}
+	web, _ := url.Parse(out["web_link"].(string))
+	app, _ := url.Parse(out["app_link"].(string))
+	if !strings.HasPrefix(web.String(), issuer.URL+"/oidc/authorize?") {
+		t.Fatalf("web_link = %s", web)
+	}
+	want := app.Query()
+	want.Del("revoked_return")
+	if web.Query().Encode() != want.Encode() {
+		t.Errorf("the page is asked for something else:\n%v\n%v", web.Query(), want)
+	}
+}
+
 // TestRevokedPageHearsADecline: declining from the phone must end the wait.
 func TestRevokedPageHearsADecline(t *testing.T) {
 	t.Parallel()
@@ -404,6 +443,8 @@ type fakeRevoked struct {
 	*httptest.Server
 	key   *rsa.PrivateKey
 	nonce string
+	// family is the shared ID the person allowed, nil for none.
+	family map[string]string
 
 	// The connected-tool side: what a player's vault did with what this
 	// instance wrote to it.
@@ -525,7 +566,7 @@ func newFakeRevoked(t *testing.T) *fakeRevoked {
 		now := time.Now().Unix()
 		signing := enc(map[string]any{"alg": "RS256", "typ": "JWT", "kid": "k"}) + "." + enc(map[string]any{
 			"iss": f.URL, "sub": "subject-1", "aud": revokedOn["PUBLIC_ORIGIN"], "nonce": f.nonce,
-			"iat": now, "exp": now + 300,
+			"iat": now, "exp": now + 300, "revoked_family": f.family,
 		})
 		sum := sha256.Sum256([]byte(signing))
 		sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])

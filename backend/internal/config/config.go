@@ -53,6 +53,13 @@ type Config struct {
 	// RevokedDefaultIssuer is the revoked server the sign-in starts with.
 	// Players can change it, unless RevokedIssuers says otherwise.
 	RevokedDefaultIssuer string
+	// RevokedOnly makes the one server in RevokedIssuers the only way to a
+	// new profile. Profiles that have a password keep it, so nobody is
+	// locked out.
+	RevokedOnly bool
+	// RevokedFamily is the operator whose apps may recognise a player by
+	// the shared ID, as an origin. Empty, the default, never asks for it.
+	RevokedFamily string
 	// RevokedNowPlaying offers to keep the table a player is at in their
 	// own revoked vault: this instance is connected as a tool, gets a
 	// section of its own there, and writes one entry that a share of
@@ -73,6 +80,14 @@ type Config struct {
 	// account are sent (docs/munkki.md). Empty, the default, switches the
 	// feature off. Needs Accounts: a recap belongs to a profile.
 	MunkkiURL string
+
+	// MuffinURL takes messages about the profiles of players who want to see
+	// this instance in Muffin (docs/muffin.md), signed with MuffinSecret.
+	// MuffinAppURL is where players open it. Empty, the default, switches
+	// the feature off. Needs Accounts.
+	MuffinURL    string
+	MuffinSecret string
+	MuffinAppURL string
 
 	LogLevel  string
 	LogFormat string
@@ -105,10 +120,15 @@ func Load(getenv func(string) string) (Config, error) {
 		RevokedSignIn:              l.boolean("REVOKED_SIGN_IN", false),
 		RevokedIssuers:             splitList(l.str("REVOKED_ISSUERS", "")),
 		RevokedDefaultIssuer:       strings.TrimRight(l.str("REVOKED_DEFAULT_ISSUER", "https://api.revoked.link"), "/"),
+		RevokedOnly:                l.boolean("REVOKED_ONLY", false),
+		RevokedFamily:              strings.TrimRight(l.str("REVOKED_FAMILY", ""), "/"),
 		RevokedNowPlaying:          l.boolean("REVOKED_NOW_PLAYING", false),
 		RevokedAllowPrivateNetwork: l.boolean("REVOKED_ALLOW_PRIVATE_NETWORK", false),
 		PublicOrigin:               strings.TrimRight(l.str("PUBLIC_ORIGIN", ""), "/"),
 		MunkkiURL:                  l.str("MUNKKI_URL", ""),
+		MuffinURL:                  l.str("MUFFIN_URL", ""),
+		MuffinSecret:               l.str("MUFFIN_SECRET", ""),
+		MuffinAppURL:               strings.TrimRight(l.str("MUFFIN_APP_URL", ""), "/"),
 		DevCORSOrigin:              l.str("DEV_CORS_ORIGIN", ""),
 		LogLevel:                   strings.ToLower(l.str("LOG_LEVEL", "info")),
 		LogFormat:                  strings.ToLower(l.str("LOG_FORMAT", "json")),
@@ -175,10 +195,18 @@ func Load(getenv func(string) string) (Config, error) {
 	if err := validateOrigin(cfg.RevokedDefaultIssuer); err != nil {
 		l.errorf("REVOKED_DEFAULT_ISSUER: %v", err)
 	}
+	if cfg.RevokedFamily != "" {
+		if err := validateOrigin(cfg.RevokedFamily); err != nil {
+			l.errorf("REVOKED_FAMILY: %v", err)
+		}
+	}
 	// An allow-list that leaves the default out must not offer a server that
 	// would then be refused.
 	if len(cfg.RevokedIssuers) > 0 && !slices.Contains(cfg.RevokedIssuers, cfg.RevokedDefaultIssuer) {
 		cfg.RevokedDefaultIssuer = cfg.RevokedIssuers[0]
+	}
+	if cfg.RevokedOnly && (!cfg.RevokedSignIn || len(cfg.RevokedIssuers) != 1) {
+		l.errorf("REVOKED_ONLY needs REVOKED_SIGN_IN=true and exactly one server in REVOKED_ISSUERS: it is the only way in")
 	}
 	if cfg.RevokedNowPlaying && !cfg.RevokedSignIn {
 		l.errorf("REVOKED_NOW_PLAYING needs REVOKED_SIGN_IN=true: the vault written to is the server a profile signs in with")
@@ -198,6 +226,21 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		if !cfg.Accounts {
 			l.errorf("MUNKKI_URL needs ACCOUNTS=true: a recap belongs to a profile")
+		}
+	}
+
+	if cfg.MuffinURL != "" {
+		if err := validateReceiver(cfg.MuffinURL); err != nil {
+			l.errorf("MUFFIN_URL: %v", err)
+		}
+		if err := validateOrigin(cfg.MuffinAppURL); err != nil {
+			l.errorf("MUFFIN_URL needs MUFFIN_APP_URL, where players open Muffin: %v", err)
+		}
+		if len(cfg.MuffinSecret) < 32 {
+			l.errorf("MUFFIN_URL needs MUFFIN_SECRET with at least 32 characters")
+		}
+		if !cfg.Accounts {
+			l.errorf("MUFFIN_URL needs ACCOUNTS=true: Muffin shows a profile")
 		}
 	}
 

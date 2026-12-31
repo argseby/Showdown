@@ -342,6 +342,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get revokedBack => 'Zurück';
 
   @override
+  String get revokedOnlyBody =>
+      'Ein Profil behält deine Statistik über alle Tische. Du meldest dich mit Revoked an, ohne Passwort. Als Gast kannst du immer mitspielen.';
+
+  @override
+  String get revokedInBrowser => 'Ohne App: im Browser weiter';
+
+  @override
+  String get accountByPassword => 'Mit bisherigem Passwort anmelden';
+
+  @override
+  String get accountByRevoked => 'Mit Revoked anmelden';
+
+  @override
   String get revokedOr => 'oder';
 
   @override
@@ -512,6 +525,58 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get munkkiOffBody =>
       'Wirklich trennen? Showdown schickt Munkki dann keine Rückblicke mehr. Was du schon geteilt hast, bleibt in Munkki.';
+
+  @override
+  String get muffinTitle => 'Muffin';
+
+  @override
+  String get muffinBody =>
+      'In Muffin siehst du die Apps von kiunke.dev an einem Ort, meldest Fehler und verfolgst, was aus deinen Wünschen wird.';
+
+  @override
+  String get muffinPrivacy =>
+      'An Muffin gehen dein Spielername, die Version von Showdown und dein Browser. Tische, Chats und Spielverläufe werden nicht übertragen.';
+
+  @override
+  String get muffinConnect => 'Mit Muffin verbinden';
+
+  @override
+  String get muffinCodeBody =>
+      'Bestätige die Verbindung in Muffin. Ist Muffin auf einem anderen Gerät geöffnet, gib dort diesen Code ein. Er gilt 10 Minuten.';
+
+  @override
+  String get muffinOpenLink => 'Weiter in Muffin';
+
+  @override
+  String get muffinCopy => 'Code kopieren';
+
+  @override
+  String get muffinConnected => 'Dein Profil ist in Muffin verbunden.';
+
+  @override
+  String get muffinOff => 'Trennen';
+
+  @override
+  String get muffinOffBody =>
+      'Wirklich trennen? Muffin löscht dann, was es über dieses Profil weiß. Deine Meldungen bleiben.';
+
+  @override
+  String get muffinSignIn =>
+      'Melde dich an, um dein Profil mit Muffin zu verbinden.';
+
+  @override
+  String get muffinOffHere => 'Diese Instanz arbeitet nicht mit Muffin.';
+
+  @override
+  String get muffinUnreachable =>
+      'Muffin antwortet gerade nicht. Bitte versuche es später noch einmal.';
+
+  @override
+  String get muffinRetry => 'Erneut versuchen';
+
+  @override
+  String get muffinFailed =>
+      'Das hat nicht geklappt. Bitte versuche es noch einmal.';
 
   @override
   String get accountRecoveryTitle => 'Schreib das auf';

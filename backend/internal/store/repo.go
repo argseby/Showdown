@@ -362,9 +362,9 @@ func (s *Store) GetAccountByIdentity(ctx context.Context, issuer, subject string
 // LinkAccountIdentity points a revoked identity at an existing profile.
 func (s *Store) LinkAccountIdentity(ctx context.Context, i AccountIdentityRow) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO account_identities (issuer, subject, account_id, created_at, name)
-		VALUES (?, ?, ?, ?, ?)`,
-		i.Issuer, i.Subject, i.AccountID, i.CreatedAt, i.Name)
+		INSERT INTO account_identities (issuer, subject, account_id, created_at, name, family, family_subject)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		i.Issuer, i.Subject, i.AccountID, i.CreatedAt, i.Name, i.Family, i.FamilySubject)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "PRIMARY KEY") {
 			return ErrIdentityLinked
@@ -394,9 +394,9 @@ func (s *Store) CreateAccountWithIdentity(ctx context.Context, a AccountRow, i A
 		return fmt.Errorf("create account with identity: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO account_identities (issuer, subject, account_id, created_at, name)
-		VALUES (?, ?, ?, ?, ?)`,
-		i.Issuer, i.Subject, a.ID, i.CreatedAt, i.Name); err != nil {
+		INSERT INTO account_identities (issuer, subject, account_id, created_at, name, family, family_subject)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		i.Issuer, i.Subject, a.ID, i.CreatedAt, i.Name, i.Family, i.FamilySubject); err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "PRIMARY KEY") {
 			return ErrIdentityLinked
 		}
@@ -405,10 +405,21 @@ func (s *Store) CreateAccountWithIdentity(ctx context.Context, a AccountRow, i A
 	return tx.Commit()
 }
 
+// SetIdentityFamily keeps what the last sign-in said about the shared ID.
+// Empty values forget it.
+func (s *Store) SetIdentityFamily(ctx context.Context, issuer, subject, family, familySubject string) error {
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE account_identities SET family = ?, family_subject = ? WHERE issuer = ? AND subject = ?`,
+		family, familySubject, issuer, subject); err != nil {
+		return fmt.Errorf("set identity family: %w", err)
+	}
+	return nil
+}
+
 // AccountIdentities lists the revoked links of one profile, oldest first.
 func (s *Store) AccountIdentities(ctx context.Context, accountID string) ([]AccountIdentityRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT issuer, subject, account_id, created_at, name FROM account_identities
+		SELECT issuer, subject, account_id, created_at, name, family, family_subject FROM account_identities
 		WHERE account_id = ? ORDER BY created_at`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("account identities: %w", err)
@@ -418,7 +429,7 @@ func (s *Store) AccountIdentities(ctx context.Context, accountID string) ([]Acco
 	var out []AccountIdentityRow
 	for rows.Next() {
 		var i AccountIdentityRow
-		if err := rows.Scan(&i.Issuer, &i.Subject, &i.AccountID, &i.CreatedAt, &i.Name); err != nil {
+		if err := rows.Scan(&i.Issuer, &i.Subject, &i.AccountID, &i.CreatedAt, &i.Name, &i.Family, &i.FamilySubject); err != nil {
 			return nil, fmt.Errorf("account identities: %w", err)
 		}
 		out = append(out, i)

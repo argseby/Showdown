@@ -206,6 +206,13 @@ func TestRevokedSignIn(t *testing.T) {
 			map[string]string{"REVOKED_SIGN_IN": "true", "PUBLIC_ORIGIN": "https://poker.example"},
 			"needs ACCOUNTS=true",
 		},
+		"the only way in needs its one server": {
+			map[string]string{
+				"REVOKED_SIGN_IN": "true", "ACCOUNTS": "true", "REVOKED_ONLY": "true",
+				"PUBLIC_ORIGIN": "https://poker.example",
+			},
+			"REVOKED_ONLY needs",
+		},
 		"without an origin the client id is unknown": {
 			map[string]string{"REVOKED_SIGN_IN": "true", "ACCOUNTS": "true"},
 			"needs PUBLIC_ORIGIN",

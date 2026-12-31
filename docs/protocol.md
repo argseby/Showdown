@@ -88,8 +88,8 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   sent). The kinds stay `offer`, `answer`, `ice`.
 > - **`GET /api/config` (2026-09-06).** Public, unauthenticated, no rate limit:
 >   `{"ice_servers": [...], "version": "v1.2.3"}`. `version` is the build the API
->   runs, stamped into the binary at build time (the pushed tag for a release,
->   `edge-<sha>` on main, the commit or `dev` for a local build). It is never empty,
+>   runs, stamped into the binary at build time (the version for a release,
+>   the commit or `dev` for a local build). It is never empty,
 >   and the client shows it in the start screen's footer. `showdown -version` prints
 >   the same string, which is how a running container can be identified without a
 >   shell.
@@ -259,7 +259,7 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   `revoked_default_server`, the server the sign-in starts with.
 >   `POST /api/accounts/revoked/start` takes an optional `{issuer}`, in the body
 >   or as a query parameter for a client that posts a body of its own, and
->   returns `{app_link, wait, issuer, check_code}`. `app_link` is a `revoked://signin`
+>   returns `{app_link, web_link, wait, issuer, check_code}`. `app_link` is a `revoked://signin`
 >   link with `revoked_return=background` that carries the request itself: the
 >   app opens it on whichever server the person is signed into, so which server
 >   that is never has to be asked. The page shows it as a QR code and as a link
@@ -287,6 +287,12 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   empty hash is refused. Because the player chooses the address, an issuer
 >   must be `https`, must not resolve into a private network, must name itself
 >   in its own discovery document, and has every endpoint pinned to its origin.
+> - **Only sign-in with revoked (2026-12-31).** `REVOKED_ONLY=true` (with
+>   `REVOKED_SIGN_IN` and exactly one server in `REVOKED_ISSUERS`) makes that
+>   server the only way to a new profile. `/api/config` gains `revoked_only`.
+>   Creating a profile with a password then answers `revoked_sign_in_required`;
+>   profiles that have a password still sign in with it. Guests are unaffected.
+>   `web_link` opens the server's own web page, so the app is not needed.
 > - **Poker nights in Munkki (2026-12-27).** `MUNKKI_URL` (with `ACCOUNTS`) offers
 >   a signed-in player to have a recap of every evening sent to their Munkki
 >   account, encrypted for their phone. `/api/config` gains `munkki`. All routes take the profile
@@ -301,6 +307,16 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   `waiting` counts recaps not delivered yet. `DELETE /api/accounts/me/munkki` →
 >   204. The game protocol is unchanged. What this server and Munkki say to
 >   each other is in `docs/munkki.md`.
+> - **Profiles in Muffin (2026-12-31).** `MUFFIN_URL` (with `ACCOUNTS`) lets a
+>   signed-in player see their profile in Muffin. `/api/config` gains `muffin`.
+>   All routes take the profile token and answer 404 `muffin_disabled` where the
+>   feature is off, 502 `muffin_unreachable` when Muffin gives no answer.
+>   `POST /api/accounts/me/muffin/code` → `{code, expires_at, link}`, where
+>   `link` opens Muffin with the code filled in, or `{connected: true}` when Muffin
+>   recognised the player by the shared ID (`REVOKED_FAMILY`). `GET /api/accounts/me/muffin` →
+>   `{connected}`. `DELETE /api/accounts/me/muffin` → 204. The game protocol is
+>   unchanged. What this server and Muffin say to each other is in
+>   `docs/muffin.md`.
 > - **Your table in your own vault (2026-11-12).** `REVOKED_NOW_PLAYING=true`
 >   (with `REVOKED_SIGN_IN`) offers a signed-in player to have this instance
 >   keep the table they are at in their own revoked vault. It is the other
