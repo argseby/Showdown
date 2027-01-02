@@ -89,6 +89,11 @@ type Config struct {
 	MuffinSecret string
 	MuffinAppURL string
 
+	// AppStatusURL is where the badge "Powered by kiunke.dev" gets the state
+	// of Showdown from. Empty, the default, asks nobody, and the badge only
+	// shows the version.
+	AppStatusURL string
+
 	LogLevel  string
 	LogFormat string
 	// StunURLs are handed to browsers for the voice and video connections
@@ -129,6 +134,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MuffinURL:                  l.str("MUFFIN_URL", ""),
 		MuffinSecret:               l.str("MUFFIN_SECRET", ""),
 		MuffinAppURL:               strings.TrimRight(l.str("MUFFIN_APP_URL", ""), "/"),
+		AppStatusURL:               l.str("APP_STATUS_URL", ""),
 		DevCORSOrigin:              l.str("DEV_CORS_ORIGIN", ""),
 		LogLevel:                   strings.ToLower(l.str("LOG_LEVEL", "info")),
 		LogFormat:                  strings.ToLower(l.str("LOG_FORMAT", "json")),
@@ -241,6 +247,12 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		if !cfg.Accounts {
 			l.errorf("MUFFIN_URL needs ACCOUNTS=true: Muffin shows a profile")
+		}
+	}
+
+	if cfg.AppStatusURL != "" {
+		if err := validateReceiver(cfg.AppStatusURL); err != nil {
+			l.errorf("APP_STATUS_URL: %v", err)
 		}
 	}
 

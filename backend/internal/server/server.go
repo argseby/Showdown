@@ -62,6 +62,10 @@ type Server struct {
 	// not offer it.
 	muffin *muffin.Client
 
+	// apps knows how the apps of kiunke.dev are doing, for the badge in the
+	// footer; nil when the instance does not ask.
+	apps *appStatus
+
 	// users holds the open user sockets (/ws/me), one profile to many
 	// devices; nil is fine and simply means nobody is reachable.
 	users *userHub
@@ -109,6 +113,9 @@ func New(cfg config.Config, st *store.Store, reg *table.Registry, log *slog.Logg
 	if cfg.Accounts && cfg.MuffinURL != "" {
 		s.muffin = muffin.New(cfg.MuffinURL, cfg.MuffinSecret, cfg.MuffinAppURL)
 	}
+	if cfg.AppStatusURL != "" {
+		s.apps = newAppStatus(cfg.AppStatusURL)
+	}
 	s.routes()
 	return s
 }
@@ -127,6 +134,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.handleHealthz)
 	s.mux.HandleFunc("GET /api/config", s.handleConfig)
+	s.mux.HandleFunc("GET /api/apps", s.rateLimited(s.limInfo, s.handleApps))
 	s.mux.HandleFunc("GET /readyz", s.handleReadyz)
 
 	// Public API.

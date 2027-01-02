@@ -195,6 +195,7 @@ All settings live in `.env`; everything has a default.
 | `REVOKED_FAMILY` | – | the address that lists the operator's own apps; a player can allow them to recognise the same person |
 | `REVOKED_NOW_PLAYING` | `false` | let a player keep the table they are at in their own revoked vault (needs `REVOKED_SIGN_IN`) |
 | `MUNKKI_URL` | – | the address of Munkki's receiver for players' recaps (`https`, no query; needs `ACCOUNTS`). Empty = off, nothing is sent |
+| `APP_STATUS_URL` | – | only for the official instance: where the badge in the footer gets the state of Showdown from, asked at most once a minute. Empty = off, and the badge shows the version |
 
 Rarely needed, add them to the `api` service environment: `MAX_CONNECTIONS_PER_IP`
 (50), `TRUST_PROXY` (`true`, rate limiting uses `X-Forwarded-For`), `LOG_LEVEL`

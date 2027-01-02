@@ -6,6 +6,7 @@ import '../../app/l10n.dart';
 import '../../core/account.dart';
 import '../../core/providers.dart';
 import '../../core/session_store.dart';
+import '../../shared/kiunke_badge.dart';
 import '../../shared/logo.dart';
 import '../../shared/top_bar.dart';
 import '../account/account_dialog.dart';
@@ -16,8 +17,7 @@ import 'table_code.dart';
 /// The project's public page, linked from the footer.
 const projectUrl = 'https://github.com/sbkiunke/Showdown';
 
-/// The author credited in the footer, and their site.
-const authorName = 'kiunke.dev';
+/// Where the badge in the footer leads.
 const authorUrl = 'https://kiunke.dev';
 
 /// Where the bundled stickers come from (attribution, CC BY 4.0).
@@ -208,7 +208,7 @@ class _AccountCard extends ConsumerWidget {
   }
 }
 
-/// The build the server reports, the project page and the author credit.
+/// The badge with the build the server reports, the project page and credits.
 class _LandingFooter extends ConsumerWidget {
   const _LandingFooter();
 
@@ -239,29 +239,15 @@ class _LandingFooter extends ConsumerWidget {
           child: Text(label, style: style),
         );
     final items = <Widget>[
-      if (version != null)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Text(
-            l10n.landingServerVersion(version),
-            key: const Key('landing-version'),
-            style: style,
-          ),
-        ),
       link(
         const Key('landing-source'),
         l10n.landingSource,
         projectUrl,
         icon: LucideIcons.github,
       ),
-      link(
-        const Key('landing-author'),
-        l10n.landingCreatedBy(authorName),
-        authorUrl,
-      ),
       link(const Key('landing-stickers'), l10n.landingStickers, stickersUrl),
     ];
-    return Wrap(
+    final links = Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       runSpacing: 2,
@@ -274,6 +260,20 @@ class _LandingFooter extends ConsumerWidget {
             ),
           items[i],
         ],
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        links,
+        KiunkeBadge(
+          key: const Key('landing-badge'),
+          app: 'showdown',
+          version: version ?? '',
+          dark: theme.brightness == Brightness.dark,
+          source: ref.read(restClientProvider).endpoint('/api/apps'),
+          onOpen: () => opener.open(authorUrl),
+        ),
       ],
     );
   }

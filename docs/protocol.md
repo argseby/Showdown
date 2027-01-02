@@ -317,6 +317,11 @@ Source of truth for the wire protocol; update this file whenever behaviour chang
 >   `{connected}`. `DELETE /api/accounts/me/muffin` → 204. The game protocol is
 >   unchanged. What this server and Muffin say to each other is in
 >   `docs/muffin.md`.
+> - **State in the footer's badge (2027-01-02).** `GET /api/apps`, public and rate
+>   limited like `info` → the list at `APP_STATUS_URL`, asked at most once a minute, or
+>   `[]` where that is empty. An entry is `{id, version, status: {status: "up"|
+>   "degraded"|"down", reported_at}|null}` and may carry more. The client ignores a
+>   state older than 15 minutes. The game protocol is unchanged.
 > - **Your table in your own vault (2026-11-12).** `REVOKED_NOW_PLAYING=true`
 >   (with `REVOKED_SIGN_IN`) offers a signed-in player to have this instance
 >   keep the table they are at in their own revoked vault. It is the other

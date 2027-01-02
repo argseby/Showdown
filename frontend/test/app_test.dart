@@ -108,16 +108,26 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Server v1.2.3'), findsOneWidget);
-    expect(find.text('Created by kiunke.dev'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Powered by kiunke.dev, Version 1.2.3'),
+      findsOneWidget,
+    );
+
+    // The badge is the last thing on the page.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('landing-badge'))).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.byKey(const Key('landing-stickers'))).dy,
+      ),
+    );
 
     await tester.ensureVisible(find.byKey(const Key('landing-source')));
     await tester.tap(find.byKey(const Key('landing-source')));
     await tester.pumpAndSettle();
     expect(opener.opened, [projectUrl]);
 
-    await tester.ensureVisible(find.byKey(const Key('landing-author')));
-    await tester.tap(find.byKey(const Key('landing-author')));
+    await tester.ensureVisible(find.byKey(const Key('landing-badge')));
+    await tester.tap(find.byKey(const Key('landing-badge')));
     await tester.pumpAndSettle();
     expect(opener.opened, [projectUrl, authorUrl]);
   });
@@ -140,9 +150,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('landing-version')), findsNothing);
+    expect(find.bySemanticsLabel('Powered by kiunke.dev'), findsOneWidget);
     expect(find.byKey(const Key('landing-source')), findsOneWidget);
-    expect(find.byKey(const Key('landing-author')), findsOneWidget);
   });
 
   testWidgets('German locale is complete for the landing page', (tester) async {

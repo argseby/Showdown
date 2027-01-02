@@ -46,6 +46,8 @@ services:
       MUFFIN_URL: ${MUFFIN_URL:-}
       MUFFIN_SECRET: ${MUFFIN_SECRET:-}
       MUFFIN_APP_URL: ${MUFFIN_APP_URL:-}
+      # Where the badge in the footer gets the state from. Empty = off.
+      APP_STATUS_URL: ${APP_STATUS_URL:-}
       # WEBRTC_STUN_URLS was called VOICE_STUN_URLS in the first releases; both work.
       WEBRTC_STUN_URLS: ${WEBRTC_STUN_URLS:-${VOICE_STUN_URLS:-}}
       WEBRTC_TURN_URLS: ${WEBRTC_TURN_URLS:-}
